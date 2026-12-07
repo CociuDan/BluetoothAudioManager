@@ -1,7 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -210,6 +212,12 @@ public partial class MainWindow : Window
         DevicesScroller.ScrollToTop();
         Show();
         Activate();
+
+        // Activate alone can leave the window behind whatever has the focus, such as the taskbar's hidden icons the
+        // click came from. Clicking the tray icon lets this app take the foreground, which also closes those icons, as
+        // they hide once they lose it. The window is always on top too, like Windows' own tray flyouts, and hides when
+        // anything else is clicked.
+        SetForegroundWindow(new WindowInteropHelper(this).Handle);
     }
 
     /// <summary>Lets the window really close, for when the app exits or Windows shuts down.</summary>
@@ -1120,4 +1128,8 @@ public partial class MainWindow : Window
             CaseBattery.Clear();
         }
     }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr window);
 }

@@ -10,6 +10,7 @@
         Background="Transparent"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
+        Topmost="True"
         WindowStartupLocation="Manual">
     <Window.Resources>
         <ResourceDictionary>

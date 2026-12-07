@@ -21,10 +21,15 @@ on:
 permissions:
   # Write access is needed to push the version tag.
   contents: write
+  # Lets SignPath download the unsigned installer from this run, to sign it.
+  actions: read
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # Signing is on once the SIGNPATH_API_TOKEN secret is added. Until then, releases are made unsigned, with a warning.
+      SIGNING_ENABLED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
 
     steps:
       - name: Check out the code
@@ -90,6 +95,51 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force release | Out-Null
           Copy-Item installer/BluetoothAudioManager.Installer.exe release/BluetoothAudioManager-Setup.exe
+
+      # The installer is signed through SignPath, with a certificate from the SignPath Foundation, so Windows shows a
+      # publisher instead of "Unknown" and SmartScreen builds trust in it across releases. See docs/code-signing-policy.md.
+      # SignPath takes the unsigned installer from this run's artifacts, waits for an approver to approve the request on
+      # signpath.io, and hands back the signed one, which replaces it in the release folder.
+      - name: Upload the installer for signing
+        id: unsigned
+        if: env.SIGNING_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup
+          path: release/BluetoothAudioManager-Setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign the installer
+        if: env.SIGNING_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'BluetoothAudioManager' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'setup' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # Time to approve the request on signpath.io. A run that isn't approved in time fails without taking a version.
+          wait-for-completion-timeout-in-seconds: 3600
+          # The signed zip is unpacked into its own folder, then the signed installer replaces the unsigned one.
+          output-artifact-directory: signed
+
+      - name: Check the signature
+        if: env.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item signed/BluetoothAudioManager-Setup.exe release/BluetoothAudioManager-Setup.exe -Force
+          $signature = Get-AuthenticodeSignature release/BluetoothAudioManager-Setup.exe
+          if ($signature.Status -ne 'Valid') {
+            throw "The installer's signature isn't valid: $($signature.Status) $($signature.StatusMessage)"
+          }
+          Write-Host "Signed by $($signature.SignerCertificate.Subject)"
+
+      - name: Warn about the unsigned installer
+        if: env.SIGNING_ENABLED != 'true'
+        run: echo "::warning::The SIGNPATH_API_TOKEN secret is missing, so the installer is released unsigned and SmartScreen will warn about it."
 
       # After everything that can fail, so only a build that passed takes up a version.
       - name: Tag the version

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The artifact configuration for SignPath, with the slug "setup": what the Build workflow uploads and what gets signed.
+  GitHub's upload is a zip holding the installer, and only the installer inside it is signed.
+  SignPath keeps its own copy of this, so paste it into the project's artifact configuration on signpath.io after changing it.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="BluetoothAudioManager-Setup.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
