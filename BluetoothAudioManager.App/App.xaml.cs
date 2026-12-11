@@ -46,17 +46,8 @@ public partial class App : Application
 
         var showWindow = !fromWindowsStartup && !e.Args.Contains(StartupRegistration.TrayArgument);
         StartupLog.Mark(e.Args.Contains(InstallLayout.UpdatedArgument) ? "Started after an update" : "Started");
+        // A downloaded update only installs when someone clicks Update now, never by itself as the app starts.
         _updater = new AppUpdater();
-
-        // An update chosen for later installs now, before the window opens. The updater opens the app again afterwards.
-        // Opened by the updater just after updating, there's nothing to ask, and the updater may still be restarting.
-        if (!e.Args.Contains(InstallLayout.UpdatedArgument)
-            && _updater.ReadyVersionNow() is not null
-            && Task.Run(() => _updater.InstallAsync(showWindow)).GetAwaiter().GetResult())
-        {
-            Shutdown();
-            return;
-        }
 
         StartupLog.Mark("Asked the updater");
         _window = new MainWindow();

@@ -15,9 +15,6 @@ internal sealed class AppUpdater : IDisposable
     private static readonly TimeSpan AskEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan QuickTimeout = TimeSpan.FromSeconds(3);
 
-    // Holding up the window only briefly: an update the updater doesn't confirm in time is offered a minute later.
-    private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(1);
-
     // A check downloads any new version before answering, which can take a while.
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan ReleaseNotesTimeout = TimeSpan.FromSeconds(15);
@@ -46,27 +43,6 @@ internal sealed class AppUpdater : IDisposable
     /// </summary>
     public string? CurrentVersion =>
         IsInstalled ? Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? InstallLayout.InstalledVersion : null;
-
-    /// <summary>
-    /// Asks straight away whether an update is ready, waiting only a moment. Used as the app starts,
-    /// so an update chosen for later installs before the window opens.
-    /// </summary>
-    public string? ReadyVersionNow()
-    {
-        if (!IsInstalled)
-        {
-            return null;
-        }
-
-        var status = Task.Run(async () =>
-            UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.StatusCommand, StartupTimeout))).GetAwaiter().GetResult();
-        if (status.State == UpdateState.Ready)
-        {
-            _readyStatus = status;
-        }
-
-        return status is { State: UpdateState.Ready, Version: { } version } ? version : null;
-    }
 
     /// <summary>Starts asking the updater regularly whether it has a new version ready.</summary>
     public void Start()
