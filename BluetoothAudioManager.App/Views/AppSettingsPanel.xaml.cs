@@ -60,6 +60,7 @@ public partial class AppSettingsPanel : UserControl
 
     private void ShowUpdates()
     {
+        VersionText.Text = $"Version {Updater?.CurrentVersion}";
         UpdatesRow.Visibility = Updater?.IsInstalled == true && !_updateReady
             ? Visibility.Visible
             : Visibility.Collapsed;
