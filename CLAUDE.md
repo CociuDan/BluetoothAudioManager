@@ -58,6 +58,12 @@ A Windows tray app (C#, WPF, .NET 10) for Bluetooth headphones: battery levels, 
 - Comments explain why, in plain language, not what the next line does.
 - `catch (Exception)` with no handling needs a comment saying why the failure is fine.
 
+### NuGet packages
+- Versions live only in `Directory.Packages.props` (Central Package Management, with transitive pinning). Projects name a package without a version: `<PackageReference Include="xunit" />`.
+- To add or update a package, change its `PackageVersion` there. To pin a package that only comes in through another one, add it there too.
+- `Directory.Build.props` turns on NuGet Audit for every package, including ones that come in through other packages. A known vulnerability of any severity fails the build (NU1901–NU1904). Being offline (NU1900) stays a warning.
+- Each project has a `packages.lock.json` with the exact version and content hash of every package it gets. A local restore updates it, and it's committed with the change that caused it. GitHub Actions restores in locked mode, so the build fails if a lock file is missing or out of date.
+
 ### UI
 - Header buttons use the `CaptionButton` style, 46 × 32.
 - The Settings page has no descriptions under its settings. Don't add them back.

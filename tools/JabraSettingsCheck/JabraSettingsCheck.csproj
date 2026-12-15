@@ -11,12 +11,12 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <!-- The same versions as BluetoothAudioManager.Core, so it sees the headset the way the app does. -->
+  <!-- Jabra's kit, at the versions in Directory.Packages.props, so it sees the headset the way the app does. -->
   <ItemGroup>
-    <PackageReference Include="Jabra.DeviceConnector.Windows" Version="2.3.10" />
-    <PackageReference Include="Jabra.NET.Sdk" Version="4.9.3.1" />
-    <PackageReference Include="Jabra.NET.Sdk.Properties" Version="2.5.1.1" />
-    <PackageReference Include="Jabra.Properties.Definition" Version="14.6.3" />
+    <PackageReference Include="Jabra.DeviceConnector.Windows" />
+    <PackageReference Include="Jabra.NET.Sdk" />
+    <PackageReference Include="Jabra.NET.Sdk.Properties" />
+    <PackageReference Include="Jabra.Properties.Definition" />
   </ItemGroup>
 
 </Project>

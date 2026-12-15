@@ -1,0 +1,118 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0-windows10.0.19041": {
+      "Jabra.DeviceConnector.Windows": {
+        "type": "Direct",
+        "requested": "[2.3.10, )",
+        "resolved": "2.3.10",
+        "contentHash": "hcciLs3Q4JYJfVuSPd/jfZ1FvfsK0SArX7K3NF6OgdTEt8H387pqqzvgJMIFf85la1sX0D7qGHC7hQyJLayfSg=="
+      },
+      "Jabra.NET.Sdk": {
+        "type": "Direct",
+        "requested": "[4.9.3.1, )",
+        "resolved": "4.9.3.1",
+        "contentHash": "4BePXwBQ/TajA9Ybpzh0SdpjeWY3fqmZGJdrVDBuTimQ4AmN45IUVhhtwUAbtQu+Yg2/qvGWZ8g8eN8fHu2tKw==",
+        "dependencies": {
+          "Jabra.DeviceConnector.Linux": "2.1.8",
+          "Jabra.DeviceConnector.Macos": "2.1.5",
+          "Jabra.DeviceConnector.Windows": "2.3.7",
+          "Jabra.NET.Sdk.DeviceConnector.Protocol": "1.5.1",
+          "Jabra.NET.Sdk.GnProtocol": "1.0.3",
+          "NuGet.Versioning": "6.14.0",
+          "System.Reactive": "6.1.0"
+        }
+      },
+      "Jabra.NET.Sdk.DevicePairing": {
+        "type": "Direct",
+        "requested": "[3.1.1.2, )",
+        "resolved": "3.1.1.2",
+        "contentHash": "Tp6TF/AWWsojBQWmzeEdKyb9R1Q/mx8Nv/HY+70epug54glXclZfS8o13yz8C5BWne5L6S8olRvHUcOPJBM57g==",
+        "dependencies": {
+          "Jabra.NET.Sdk": "4.9.0"
+        }
+      },
+      "Jabra.NET.Sdk.Properties": {
+        "type": "Direct",
+        "requested": "[2.5.1.1, )",
+        "resolved": "2.5.1.1",
+        "contentHash": "qs+AjVdlTWOghkdO2zItT2I+dZIVtM+bO5LTYxNdf2nGcD4V4KxKW1DhKOmm7Qus0XKxENV3Ui+4dUSjq+OD3Q==",
+        "dependencies": {
+          "Jabra.NET.Sdk": "4.9.1.1",
+          "Jabra.Properties.Definition": "14.0.3",
+          "JsonSchema.Net": "7.4.0"
+        }
+      },
+      "Jabra.Properties.Definition": {
+        "type": "Direct",
+        "requested": "[14.6.3, )",
+        "resolved": "14.6.3",
+        "contentHash": "qfdYIrsBydgTh3dNSFMfiufHHUg+1MAOxadiw4CoPXB3Er8NvTguYz/bI3uWkdpUiiCwpcJicfHzjFJsqW6NcA=="
+      },
+      "Humanizer.Core": {
+        "type": "Transitive",
+        "resolved": "2.14.1",
+        "contentHash": "lQKvtaTDOXnoVJ20ibTuSIOf2i0uO0MPbDhd1jm238I+U/2ZnRENj0cktKZhtchBMtCUSRQ5v4xBCUbKNmyVMw=="
+      },
+      "Jabra.DeviceConnector.Linux": {
+        "type": "Transitive",
+        "resolved": "2.1.8",
+        "contentHash": "FSviEZ8sX/k2L1Ve5Mo+GpeQCQP5Eqawd1SImA8ZUsrUCot/e9Ic03VSzpKHJqd0DfhTP21MbufPQmyID554ag=="
+      },
+      "Jabra.DeviceConnector.Macos": {
+        "type": "Transitive",
+        "resolved": "2.1.5",
+        "contentHash": "PZ7JVjQYv40fNf99GVertcWqnFhP9uOm1nds0ou+RV5UvjVXVo1rbgEr7W9aNZXn8jGrKqnmlZPvISTNJYsPkg=="
+      },
+      "Jabra.NET.Sdk.DeviceConnector.Protocol": {
+        "type": "Transitive",
+        "resolved": "1.5.1",
+        "contentHash": "YDYnYfUZ3cgxP5YVWiM8rJEREEo00qLdX5fpuE/ItVCaQscbE5jt8+fcDNT9C3ycOX2rO4NdV473Kcto4CSi4A=="
+      },
+      "Jabra.NET.Sdk.GnProtocol": {
+        "type": "Transitive",
+        "resolved": "1.0.3",
+        "contentHash": "8XYEj6NeYc00E8B5dcSf4uB8CwdiiXTW6ksBZOgxedW1A6IRMinP8eZsLOLpFE4Qt2unj/ntfS2eEX0T1ImfBg==",
+        "dependencies": {
+          "System.Reactive": "6.0.1"
+        }
+      },
+      "Json.More.Net": {
+        "type": "Transitive",
+        "resolved": "2.1.1",
+        "contentHash": "ZXAKl2VsdnIZeUo1PFII3Oi1m1L4YQjEyDjygHfHln5vgsjgIo749X6xWkv7qFYp8RROES+vOEfDcvvoVgs8kA=="
+      },
+      "JsonPointer.Net": {
+        "type": "Transitive",
+        "resolved": "5.3.1",
+        "contentHash": "3e2OJjU0OaE26XC/klgxbJuXvteFWTDJIJv0ITYWcJEoskq7jzUwPSC1s0iz4wPPQnfN7vwwFmg2gJfwRAPwgw==",
+        "dependencies": {
+          "Humanizer.Core": "2.14.1",
+          "Json.More.Net": "2.1.1"
+        }
+      },
+      "JsonSchema.Net": {
+        "type": "Transitive",
+        "resolved": "7.4.0",
+        "contentHash": "5T3DWENwuCzLwFWz0qjXXVWA8+5+gC95OLkhqUBWpVpWBMr9gwfhWNeX8rWyr+fLQ7pIQ+lWuHIrmXRudxOOSw==",
+        "dependencies": {
+          "JsonPointer.Net": "5.3.1"
+        }
+      },
+      "NuGet.Versioning": {
+        "type": "Transitive",
+        "resolved": "6.14.0",
+        "contentHash": "4v4blkhCv8mpKtfx+z0G/X0daVCzdIaHSC51GkUspugi5JIMn2Bo8xm5PdZYF0U68gOBfz/+aPWMnpRd85Jbow=="
+      },
+      "System.Reactive": {
+        "type": "Transitive",
+        "resolved": "6.1.0",
+        "contentHash": "M5cCC1ZMkZr9jbSQGTHnVkb5TDN67qWCV7AP8TAHdGkvDlu0puT5NzemESNn9+HkYIDpWpocP68/i+/ame2/2w=="
+      },
+      "bluetoothaudiomanager.shared": {
+        "type": "Project"
+      }
+    },
+    "net10.0-windows10.0.19041/win-x64": {}
+  }
+}
