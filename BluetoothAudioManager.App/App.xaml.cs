@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using BluetoothAudioManager.App.Services;
 using BluetoothAudioManager.App.Views;
 using BluetoothAudioManager.Shared.Enums;
+using BluetoothAudioManager.Shared.Extensions;
 using BluetoothAudioManager.Shared.Helpers;
 
 namespace BluetoothAudioManager.App;
@@ -70,9 +71,7 @@ public partial class App : Application
             false);
 
         if (showWindow)
-        {
             _window.ShowAndFocus();
-        }
 
         _updater.Start();
         StartupLog.Mark("Ready in the tray");
@@ -105,21 +104,21 @@ public partial class App : Application
 
     // The tray menu stops offering it straight away. If the updater couldn't be reached, the files stay, and the
     // update is offered again on its next look at the updater, within a minute.
-    private async void DismissUpdate(string version)
+    private void DismissUpdate(string version) => DismissUpdateAsync(version).Forget();
+
+    private async Task DismissUpdateAsync(string version)
     {
         _trayIcon?.HideUpdate();
         if (_updater is not null && !await _updater.DismissAsync(version))
-        {
             StartupLog.Write($"The updater didn't confirm dismissing version {version}.");
-        }
     }
 
-    private async void CheckForUpdates()
+    private void CheckForUpdates() => CheckForUpdatesAsync().Forget();
+
+    private async Task CheckForUpdatesAsync()
     {
         if (_updater is null)
-        {
             return;
-        }
 
         var status = await _updater.CheckNowAsync();
 
@@ -135,17 +134,17 @@ public partial class App : Application
         }
     }
 
+    private void InstallUpdate() => InstallUpdateAsync().Forget();
+
     /// <summary>
     /// Asks the updater to install the downloaded version, then closes, and the updater opens the app again.
     /// Only the app restarts: Windows keeps the headphones connected, the sound output and whatever is playing,
     /// as the app holds none of them.
     /// </summary>
-    private async void InstallUpdate()
+    private async Task InstallUpdateAsync()
     {
         if (_window is null || _updater is null || _installing)
-        {
             return;
-        }
 
         // Restarting would forget media that ear detection paused, so it wouldn't resume when the pods go back in.
         // The update waits until it has.

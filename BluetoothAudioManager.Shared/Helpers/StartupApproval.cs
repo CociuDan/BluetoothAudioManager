@@ -17,9 +17,7 @@ public static class StartupApproval
         var value = new byte[Length];
         value[0] = on ? OnByte : OffByte;
         if (!on)
-        {
             BitConverter.GetBytes(utcNow.ToFileTimeUtc()).CopyTo(value, TimeOffset);
-        }
 
         return value;
     }

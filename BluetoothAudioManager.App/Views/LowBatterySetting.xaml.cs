@@ -40,9 +40,7 @@ public partial class LowBatterySetting : UserControl
     {
         UpdateDisplay();
         if (!_showing)
-        {
             Changed?.Invoke(Toggle.IsChecked == true, (int)LevelSlider.Value);
-        }
     }
 
     private void UpdateDisplay()

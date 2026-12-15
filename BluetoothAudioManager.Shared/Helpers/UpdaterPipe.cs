@@ -83,9 +83,7 @@ public static class UpdaterPipe
         if (parts is [ReadyReply, var readyData])
         {
             if (ParseReleaseNotes(readyData) is { } release)
-            {
                 return new UpdateStatus(UpdateState.Ready, release.Version, release.Notes);
-            }
 
             return new UpdateStatus(UpdateState.Ready, readyData);
         }
@@ -104,9 +102,7 @@ public static class UpdaterPipe
     public static (string Version, string Notes)? ParseReleaseNotes(string? reply)
     {
         if (string.IsNullOrEmpty(reply) || reply == ReleaseNotesUnavailableReply)
-        {
             return null;
-        }
 
         try
         {

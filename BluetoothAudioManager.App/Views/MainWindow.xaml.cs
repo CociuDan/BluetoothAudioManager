@@ -15,6 +15,7 @@ using BluetoothAudioManager.Core.Helpers;
 using BluetoothAudioManager.Core.Interfaces;
 using BluetoothAudioManager.Core.Models;
 using BluetoothAudioManager.Core.Services;
+using BluetoothAudioManager.Shared.Extensions;
 
 namespace BluetoothAudioManager.App.Views;
 
@@ -95,9 +96,7 @@ public partial class MainWindow : Window
         get
         {
             if (UpdateBar.Visibility != Visibility.Visible)
-            {
                 return 0;
-            }
 
             UpdateBar.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
             return UpdateBar.DesiredSize.Height;
@@ -179,11 +178,11 @@ public partial class MainWindow : Window
         StartScanning();
         AirPodsHeader.Follow(_airPodsConnection);
         AirPodsVolume.Follow(new DeviceVolume(_airPodsConnection.Matches), PairedAudioDevices.AirPodsName, _settings, AirPodsOrderKey);
-        RefreshDevices();
+        RefreshDevicesAsync().Forget();
         WatchOutput();
-        StartJabra();
+        StartJabraAsync().Forget();
         _timer.Start();
-        _earDetectionTimer.Tick += (_, _) => RunEarDetection();
+        _earDetectionTimer.Tick += (_, _) => RunEarDetectionAsync().Forget();
         _earDetectionTimer.Start();
     }
 
@@ -191,13 +190,9 @@ public partial class MainWindow : Window
     public void Toggle()
     {
         if (IsVisible)
-        {
             Hide();
-        }
         else if (DateTimeOffset.Now - _lastHiddenByClickAway >= ClickAwayGrace)
-        {
             ShowAndFocus();
-        }
     }
 
     /// <summary>
@@ -240,17 +235,13 @@ public partial class MainWindow : Window
         UpdateBar.Visibility = Visibility.Visible;
 
         if (IsVisible)
-        {
             SizeToDevices();
-        }
     }
 
-    private async void RefreshDevices()
+    private async Task RefreshDevicesAsync()
     {
         if (_refreshingDevices)
-        {
             return;
-        }
 
         _refreshingDevices = true;
         _lastDeviceCheck = DateTimeOffset.Now;
@@ -278,9 +269,7 @@ public partial class MainWindow : Window
         foreach (var row in _otherRows.Where(row => others.All(device => device.Name != row.DeviceName)).ToList())
         {
             if (row == _draggedRow)
-            {
                 EndDrag(drop: false);
-            }
 
             DevicesPanel.Children.Remove(row);
             _otherRows.Remove(row);
@@ -303,9 +292,7 @@ public partial class MainWindow : Window
                 : async () => new BatteryReading(await DeviceBatteryReader.ReadPercentAsync(name), false);
             var row = new HeadphoneRow(name, TitleFor(device), () => PictureFor(device), ProductPictures.EarbudsForDeviceName(device.Name), _settings, connection, readBattery);
             if (device.IsUsbAdapter)
-            {
                 _usbAdapterRows.Add(row);
-            }
 
             row.LowBatteryAlert += (title, message) => LowBatteryAlert?.Invoke(title, message);
             row.DragStarted += () => StartDrag(row);
@@ -325,9 +312,7 @@ public partial class MainWindow : Window
 
         // A device paired again goes back to its saved place, and a new one goes last.
         if (added.Count > 0 && _draggedRow is null)
-        {
             ArrangeRows();
-        }
 
         ShowDividers();
 
@@ -349,9 +334,7 @@ public partial class MainWindow : Window
     private ImageSource PictureFor(PairedAudioDevice device)
     {
         if (AppleProducts.FamilyOf(device.AppleProductId) == AirPodsFamily.AirPodsMax || PairedAudioDevices.IsAirPodsMax(device.Name))
-        {
             return ProductPictures.AirPodsMaxFor(device.AppleProductId, WindowBackdrop.IsLight);
-        }
 
         return ProductPictures.ForDeviceName(TitleFor(device)) ?? (ImageSource)FindResource("GenericHeadphonesImage");
     }
@@ -359,9 +342,7 @@ public partial class MainWindow : Window
     private void ShowAirPodsPictures(AirPodsFamily family)
     {
         if (family == _airPodsFamily)
-        {
             return;
-        }
 
         _airPodsFamily = family;
         (RightPodPicture.Source, LeftPodPicture.Source, CasePicture.Source) = ProductPictures.ForAirPods(family);
@@ -382,9 +363,7 @@ public partial class MainWindow : Window
     private void SlideIntoPlace(Dictionary<UIElement, double> before)
     {
         foreach (var row in before.Keys)
-        {
             row.RenderTransform = Transform.Identity;
-        }
 
         DevicesPanel.UpdateLayout();
 
@@ -392,9 +371,7 @@ public partial class MainWindow : Window
         {
             var offset = oldTop - TopOf(row);
             if (Math.Abs(offset) < 0.5)
-            {
                 continue;
-            }
 
             var slide = new TranslateTransform(0, offset);
             row.RenderTransform = slide;
@@ -448,9 +425,7 @@ public partial class MainWindow : Window
         DevicesView.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
 
         if (wasOpen && !open)
-        {
             ApplyListEdits();
-        }
     }
 
     // Every paired device, hidden ones too, in the order they're listed.
@@ -493,9 +468,7 @@ public partial class MainWindow : Window
     private void StartDrag(UIElement row)
     {
         foreach (var shown in VisibleRows())
-        {
             shown.RenderTransform = Transform.Identity;
-        }
 
         DevicesPanel.UpdateLayout();
         _dragRows = VisibleRows();
@@ -514,9 +487,7 @@ public partial class MainWindow : Window
     private void MoveDrag(Point mouse)
     {
         if (_draggedRow is not { } row)
-        {
             return;
-        }
 
         var top = _dragTops[_draggedIndex];
         var height = row.RenderSize.Height;
@@ -534,16 +505,12 @@ public partial class MainWindow : Window
         for (var index = 0; index < _dragRows.Count; index++)
         {
             if (index == _draggedIndex)
-            {
                 continue;
-            }
 
             var middle = _dragTops[index] + _dragRows[index].RenderSize.Height / 2;
             var passed = index < _draggedIndex ? draggedTop < middle : draggedBottom > middle;
             if (passed)
-            {
                 _dropIndex += index < _draggedIndex ? -1 : 1;
-            }
 
             ShiftRow(_dragRows[index], !passed ? 0 : index < _draggedIndex ? height : -height);
         }
@@ -553,9 +520,7 @@ public partial class MainWindow : Window
     private void ShiftRow(UIElement row, double shift)
     {
         if (_dragShifts.TryGetValue(row, out var current) && current == shift)
-        {
             return;
-        }
 
         _dragShifts[row] = shift;
         if (row.RenderTransform is not TranslateTransform slide || slide.IsFrozen)
@@ -574,9 +539,7 @@ public partial class MainWindow : Window
     private void EndDrag(bool drop)
     {
         if (_draggedRow is not { } row)
-        {
             return;
-        }
 
         // Cleared first, because releasing the mouse comes back here through LostMouseCapture.
         _draggedRow = null;
@@ -607,9 +570,7 @@ public partial class MainWindow : Window
     private void Lift(UIElement row, bool lifted)
     {
         if (row is HeadphoneRow headphones)
-        {
             headphones.Lifted = lifted;
-        }
         else
         {
             LiftedCard.Apply(AirPodsSection, lifted);
@@ -624,18 +585,12 @@ public partial class MainWindow : Window
         foreach (UIElement row in DevicesPanel.Children)
         {
             if (row.Visibility != Visibility.Visible)
-            {
                 continue;
-            }
 
             if (row is HeadphoneRow headphones)
-            {
                 headphones.ShowDivider = !isFirst;
-            }
             else
-            {
                 AirPodsDivider.Visibility = isFirst ? Visibility.Hidden : Visibility.Visible;
-            }
 
             isFirst = false;
         }
@@ -645,18 +600,14 @@ public partial class MainWindow : Window
     {
         // The window keeps its size and place while the list is being edited, and fits the devices once editing ends.
         if (DeviceListArea.Visibility == Visibility.Visible)
-        {
             return;
-        }
 
         var wasInCorner = IsInCorner();
         var bottom = Top + Height;
         double defaultHeight;
 
         if (NoDevicesPanel.Visibility == Visibility.Visible || AllHiddenPanel.Visibility == Visibility.Visible)
-        {
             _smallestHeight = _allDevicesHeight = defaultHeight = NoDevicesHeight + UpdateBarHeight;
-        }
         else
         {
             DevicesPanel.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
@@ -690,17 +641,13 @@ public partial class MainWindow : Window
     private void KeepPlace(bool inCorner, double bottom)
     {
         if (!_placed)
-        {
             return;
-        }
 
         var screensBottom = SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight;
         var top = inCorner ? bottom - Height : Math.Min(Top, screensBottom - Height);
         top = Math.Max(SystemParameters.VirtualScreenTop, top);
         if (Math.Abs(top - Top) < 0.5)
-        {
             return;
-        }
 
         Top = top;
         SavePosition();
@@ -772,38 +719,30 @@ public partial class MainWindow : Window
     private void ApplyLowBatteryAlerts(AirPodsStatus status)
     {
         if (!_settings.LowBatteryEnabled || AirPodsHeader.State != DeviceConnectionState.Connected)
-        {
             return;
-        }
 
         var alerts = _lowBatteryWatcher.Update(status, _settings.LowBatteryLevel);
         if (alerts.Count > 0)
-        {
             LowBatteryAlert?.Invoke("AirPods battery low", string.Join(Environment.NewLine, alerts));
-        }
     }
 
     private void ApplyEarDetection(AirPodsStatus status)
     {
         _lastInEar = (status.LeftInEar, status.RightInEar);
-        RunEarDetection();
+        RunEarDetectionAsync().Forget();
     }
 
     // Also runs on a timer, because the next broadcast can be seconds away and a change shouldn't wait for it.
-    private async void RunEarDetection()
+    private async Task RunEarDetectionAsync()
     {
         if (_lastInEar is not { } inEar
             || !_settings.EarDetectionEnabled
             || AirPodsHeader.State != DeviceConnectionState.Connected)
-        {
             return;
-        }
 
         var action = _earDetector.Update(inEar.Left, inEar.Right, DateTimeOffset.Now);
         if (action == EarAction.None)
-        {
             return;
-        }
 
         // One at a time, because a pod can go back in while the pause is still running.
         await _earActionGate.WaitAsync();
@@ -813,9 +752,7 @@ public partial class MainWindow : Window
             {
                 // Sound coming from the speakers shouldn't stop because a pod came out.
                 if (await _airPodsConnection.IsDefaultOutputAsync())
-                {
                     _pausedApps = _pausedApps.Union(await MediaSession.PauseAllPlayingAsync()).ToList();
-                }
             }
             else
             {
@@ -850,27 +787,23 @@ public partial class MainWindow : Window
     private void DismissUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (_readyUpdateVersion is { } version)
-        {
             UpdateDismissed?.Invoke(version);
-        }
 
         _readyUpdateVersion = null;
         AppSettingsView.ShowUpdateDismissed();
         UpdateBar.Visibility = Visibility.Collapsed;
         if (IsVisible)
-        {
             SizeToDevices();
-        }
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => ShowAppSettings(AppSettingsArea.Visibility != Visibility.Visible);
 
-    private async void ReleaseNotesButton_Click(object sender, RoutedEventArgs e)
+    private void ReleaseNotesButton_Click(object sender, RoutedEventArgs e) => ShowReleaseNotesAsync().Forget();
+
+    private async Task ShowReleaseNotesAsync()
     {
         if (_updater is null || !_updater.IsInstalled)
-        {
             return;
-        }
 
         ShowAppSettings(false);
         ShowListEditor(false);
@@ -980,9 +913,7 @@ public partial class MainWindow : Window
     private void OnRememberPositionChanged(bool on)
     {
         if (on)
-        {
             SavePosition();
-        }
     }
 
     private void OnClickedAway()
@@ -1001,7 +932,7 @@ public partial class MainWindow : Window
             _outputWatcher = new DefaultOutputWatcher();
             _outputWatcher.Changed += () => Dispatcher.BeginInvoke(() =>
             {
-                AirPodsHeader.RefreshOutputState();
+                AirPodsHeader.RefreshOutputStateAsync().Forget();
                 AirPodsVolume.Refresh();
                 _otherRows.ForEach(row => row.RefreshOutputState());
             });
@@ -1012,7 +943,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void StartJabra()
+    private async Task StartJabraAsync()
     {
         _jabra.Changed += () => Dispatcher.BeginInvoke(() => OnJabraChanged());
 
@@ -1033,7 +964,7 @@ public partial class MainWindow : Window
         {
             row.Title = _jabra.HeadsetNameFor(row.DeviceName) ?? row.DeviceName;
             row.RefreshConnection();
-            row.RefreshBattery();
+            row.RefreshBatteryAsync().Forget();
         }
     }
 
@@ -1041,9 +972,7 @@ public partial class MainWindow : Window
     {
         // Settings can only be opened while connected, so they close when the AirPods disconnect.
         if (state != DeviceConnectionState.Connected)
-        {
             ShowSettings(false);
-        }
 
         if (state == DeviceConnectionState.Disconnected)
         {
@@ -1096,14 +1025,10 @@ public partial class MainWindow : Window
     private void OnTick()
     {
         if (_scanError is not null && DateTimeOffset.Now - _lastScanAttempt >= RetryEvery)
-        {
             StartScanning();
-        }
 
         if (DateTimeOffset.Now - _lastDeviceCheck >= RetryEvery)
-        {
-            RefreshDevices();
-        }
+            RefreshDevicesAsync().Forget();
 
         Refresh();
     }

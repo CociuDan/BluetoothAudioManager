@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using BluetoothAudioManager.Core.Enums;
 using BluetoothAudioManager.Core.Interfaces;
+using BluetoothAudioManager.Shared.Extensions;
 
 namespace BluetoothAudioManager.App.Views;
 
@@ -71,7 +72,7 @@ public partial class DeviceHeader : UserControl
     {
         _connection = connection;
         connection.StateChanged += state => Dispatcher.BeginInvoke(() => OnStateChanged(state));
-        FindDevices();
+        FindDevicesAsync().Forget();
         _findTimer.Start();
     }
 
@@ -81,17 +82,13 @@ public partial class DeviceHeader : UserControl
     public void CheckNow()
     {
         if (!_findingDevices && _busyMessage is null && _connection is not null)
-        {
-            FindDevices();
-        }
+            FindDevicesAsync().Forget();
     }
 
-    public async void RefreshOutputState()
+    public async Task RefreshOutputStateAsync()
     {
         if (_connection is null)
-        {
             return;
-        }
 
         try
         {
@@ -108,14 +105,12 @@ public partial class DeviceHeader : UserControl
     private void OnFindTimerTick()
     {
         if (!_findingDevices && _busyMessage is null && _connection is not null)
-        {
-            FindDevices();
-        }
+            FindDevicesAsync().Forget();
 
-        RefreshOutputState();
+        RefreshOutputStateAsync().Forget();
     }
 
-    private async void FindDevices()
+    private async Task FindDevicesAsync()
     {
         _findingDevices = true;
 
@@ -136,22 +131,20 @@ public partial class DeviceHeader : UserControl
     private void OnStateChanged(DeviceConnectionState state)
     {
         if (state != State && _busyMessage is null)
-        {
             _failureMessage = null;
-        }
 
         State = state;
         UpdateDisplay();
-        RefreshOutputState();
+        RefreshOutputStateAsync().Forget();
         StateChanged?.Invoke(state);
     }
 
-    private async void OutputButton_Click(object sender, RoutedEventArgs e)
+    private void OutputButton_Click(object sender, RoutedEventArgs e) => UseAsOutputAsync().Forget();
+
+    private async Task UseAsOutputAsync()
     {
         if (_isDefaultOutput)
-        {
             return;
-        }
 
         // Highlighted straight away, because the switch itself takes a moment.
         _isDefaultOutput = true;
@@ -169,7 +162,7 @@ public partial class DeviceHeader : UserControl
 
         _failureMessage = switched ? null : "Couldn't switch the system output";
         UpdateDisplay();
-        RefreshOutputState();
+        RefreshOutputStateAsync().Forget();
     }
 
     private void UpdateDisplay()
@@ -232,9 +225,7 @@ public partial class DeviceHeader : UserControl
             VisualTreeHelper.GetDpi(TitleText).PixelsPerDip).WidthIncludingTrailingWhitespace;
 
         if (fullWidth <= TitleText.ActualWidth + 0.5)
-        {
             e.Handled = true;
-        }
     }
 
     // The dots show while the mouse is over the name or the handle itself.
@@ -247,22 +238,16 @@ public partial class DeviceHeader : UserControl
         DragStarted?.Invoke();
     }
 
-    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    private void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
-        if (State == DeviceConnectionState.Connected)
-        {
-            await RunActionAsync("Disconnecting", "Disconnect failed", _connection!.DisconnectAsync);
-        }
-        else
-        {
-            await RunActionAsync("Connecting", "Connection failed", _connection!.ConnectAsync);
-        }
+        var action = State == DeviceConnectionState.Connected
+            ? RunActionAsync("Disconnecting", "Disconnect failed", _connection!.DisconnectAsync)
+            : RunActionAsync("Connecting", "Connection failed", _connection!.ConnectAsync);
+        action.Forget();
     }
 
-    private async void ReconnectButton_Click(object sender, RoutedEventArgs e)
-    {
-        await RunActionAsync("Reconnecting", "Reconnect failed", _connection!.ReconnectAsync);
-    }
+    private void ReconnectButton_Click(object sender, RoutedEventArgs e) =>
+        RunActionAsync("Reconnecting", "Reconnect failed", _connection!.ReconnectAsync).Forget();
 
     private async Task RunActionAsync(string busyMessage, string failureMessage, Func<TimeSpan, Task<DeviceActionResult>> action)
     {

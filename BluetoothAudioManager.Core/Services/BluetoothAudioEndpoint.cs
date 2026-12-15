@@ -52,9 +52,7 @@ public sealed class BluetoothAudioEndpoint
             {
                 var name = GetFriendlyName(device);
                 if (name is not null && nameMatches(name))
-                {
                     endpoints.Add(new BluetoothAudioEndpoint(name, GetControl(enumerator, device)));
-                }
             }
             catch (Exception)
             {
@@ -72,9 +70,7 @@ public sealed class BluetoothAudioEndpoint
         var enumerator = AudioDeviceEnumerator.Create();
         var id = FindPreferredOutputId(enumerator, nameMatches);
         if (id is null)
-        {
             return false;
-        }
 
         try
         {
@@ -99,9 +95,7 @@ public sealed class BluetoothAudioEndpoint
         var enumerator = AudioDeviceEnumerator.Create();
         var id = FindPreferredOutputId(enumerator, nameMatches);
         if (id is null)
-        {
             return false;
-        }
 
         var policy = (IPolicyConfig)new PolicyConfigClient();
         return policy.SetDefaultEndpoint(id, ConsoleRole) >= 0
@@ -129,15 +123,11 @@ public sealed class BluetoothAudioEndpoint
             {
                 var name = GetFriendlyName(device);
                 if (name is null || !nameMatches(name))
-                {
                     continue;
-                }
 
                 device.GetId(out var id);
                 if (!name.Contains("Hands-Free", StringComparison.OrdinalIgnoreCase))
-                {
                     return id;
-                }
 
                 fallback ??= id;
             }

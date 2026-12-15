@@ -133,9 +133,7 @@ static string? ReadPartnerKey()
         "BluetoothAudioManager",
         "settings.json");
     if (!File.Exists(path))
-    {
         return null;
-    }
 
     using var json = JsonDocument.Parse(File.ReadAllText(path));
     foreach (var setting in json.RootElement.EnumerateObject())
@@ -143,9 +141,7 @@ static string? ReadPartnerKey()
         if (string.Equals(setting.Name, "JabraPartnerKey", StringComparison.OrdinalIgnoreCase)
             && setting.Value.ValueKind == JsonValueKind.String
             && !string.IsNullOrWhiteSpace(setting.Value.GetString()))
-        {
             return setting.Value.GetString();
-        }
     }
 
     return null;

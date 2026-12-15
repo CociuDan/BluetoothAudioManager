@@ -18,9 +18,7 @@ public static class MediaSession
         {
             if (session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing
                 && await session.TryPauseAsync())
-            {
                 paused.Add(session.SourceAppUserModelId);
-            }
         }
 
         return paused;
@@ -33,9 +31,7 @@ public static class MediaSession
         foreach (var session in manager.GetSessions())
         {
             if (apps.Contains(session.SourceAppUserModelId))
-            {
                 await session.TryPlayAsync();
-            }
         }
     }
 }

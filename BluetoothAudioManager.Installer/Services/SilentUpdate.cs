@@ -23,9 +23,7 @@ internal static class SilentUpdate
     public static void Finish()
     {
         if (InstallLayout.InstallFolder is not { } installFolder)
-        {
             return;
-        }
 
         try
         {
@@ -124,9 +122,7 @@ internal static class SilentUpdate
             Array.ForEach(running, process => process.Dispose());
 
             if (waited >= TimeSpan.FromMinutes(1) && waited - CheckEvery < TimeSpan.FromMinutes(1))
-            {
                 UpdaterLog.Write("Waiting for the app to close for everyone signed in.");
-            }
 
             Thread.Sleep(CheckEvery);
             waited += CheckEvery;

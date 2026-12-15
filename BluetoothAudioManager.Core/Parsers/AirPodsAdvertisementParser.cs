@@ -39,15 +39,11 @@ public static class AirPodsAdvertisementParser
             || data[0] != ProximityPairingType
             || data[1] != ProximityPairingLength
             || data[2] != PairedPrefix)
-        {
             return null;
-        }
 
         var modelId = (ushort)((data[3] << 8) | data[4]);
         if (UnsupportedModels.Contains(modelId))
-        {
             return null;
-        }
 
         // The low nibble and low charging bit belong to the pod sending the message.
         var leftIsBroadcasting = (data[5] & 0x20) != 0;

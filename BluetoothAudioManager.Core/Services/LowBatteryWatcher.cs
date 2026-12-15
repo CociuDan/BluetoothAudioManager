@@ -24,9 +24,7 @@ public sealed class LowBatteryWatcher
     public string? UpdatePart(string name, BatteryReading reading, int level)
     {
         if (reading.Percent is not { } percent)
-        {
             return null;
-        }
 
         if (percent > level)
         {
@@ -42,8 +40,6 @@ public sealed class LowBatteryWatcher
     private void Check(string name, BatteryReading reading, int level, List<string> alerts)
     {
         if (UpdatePart(name, reading, level) is { } alert)
-        {
             alerts.Add(alert);
-        }
     }
 }

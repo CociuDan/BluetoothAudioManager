@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using BluetoothAudioManager.Installer.Services;
+using BluetoothAudioManager.Shared.Extensions;
 
 namespace BluetoothAudioManager.Installer.Views;
 
@@ -12,7 +13,9 @@ public partial class UninstallWindow : Window
         InitializeComponent();
     }
 
-    private async void Uninstall_Click(object sender, RoutedEventArgs e)
+    private void Uninstall_Click(object sender, RoutedEventArgs e) => UninstallAsync().Forget();
+
+    private async Task UninstallAsync()
     {
         var progress = new ProgressWindow("Uninstalling Bluetooth Audio Manager");
         Hide();

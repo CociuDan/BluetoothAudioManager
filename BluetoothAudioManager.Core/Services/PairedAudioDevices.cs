@@ -51,17 +51,13 @@ public static class PairedAudioDevices
         foreach (var info in paired)
         {
             if (devices.All(found => found.Name != info.Name) && await AudioDeviceAddressAsync(info) is { } address)
-            {
                 devices.Add(new PairedAudioDevice(info.Name, await ReadAppleProductIdAsync(address)));
-            }
         }
 
         try
         {
             foreach (var adapter in await Task.Run(() => UsbHeadsets.FindAdapterNames()))
-            {
                 devices.Add(new PairedAudioDevice(adapter, null, IsUsbAdapter: true));
-            }
         }
         catch (Exception)
         {
@@ -87,9 +83,7 @@ public static class PairedAudioDevices
     {
         if (info.Properties.TryGetValue(MajorClassProperty, out var major) && major is IConvertible
             && info.Properties.TryGetValue(AddressProperty, out var text) && ParseAddress(text as string) is { } address)
-        {
             return Convert.ToInt32(major, CultureInfo.InvariantCulture) == (int)BluetoothMajorClass.AudioVideo ? address : null;
-        }
 
         try
         {
@@ -116,9 +110,7 @@ public static class PairedAudioDevices
             {
                 var instanceId = service.Properties.TryGetValue(InstanceIdProperty, out var value) && value is string id ? id : service.Id;
                 if (AppleProducts.ParseProductId(instanceId) is { } productId)
-                {
                     return productId;
-                }
             }
         }
         catch (Exception)

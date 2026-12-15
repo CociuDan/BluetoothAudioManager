@@ -56,9 +56,7 @@ public partial class VolumeSlider : UserControl, IDisposable
     public void Refresh()
     {
         if (_volume is null)
-        {
             return;
-        }
 
         var level = _volume.Refresh();
         if (level is not null && Saved is { ApplyOnConnect: true } chosen)
@@ -76,9 +74,7 @@ public partial class VolumeSlider : UserControl, IDisposable
     {
         _hasOutput = level is not null;
         if (level is not null)
-        {
             Remember(level, applyOnConnect: false);
-        }
 
         Show(level ?? (Saved is { } saved ? new VolumeLevel(saved.Percent, saved.IsMuted) : null));
     }
@@ -86,14 +82,10 @@ public partial class VolumeSlider : UserControl, IDisposable
     private void Remember(VolumeLevel level, bool applyOnConnect)
     {
         if (_settings is null)
-        {
             return;
-        }
 
         if (Saved is { } saved && saved.Percent == level.Percent && saved.IsMuted == level.IsMuted && saved.ApplyOnConnect == applyOnConnect)
-        {
             return;
-        }
 
         _settings.DeviceVolumes[_settingsKey] = new SavedVolume
         {
@@ -139,9 +131,7 @@ public partial class VolumeSlider : UserControl, IDisposable
     private void LevelSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_showing || _level is null)
-        {
             return;
-        }
 
         Change(_level with { Percent = (int)LevelSlider.Value });
     }
@@ -157,9 +147,7 @@ public partial class VolumeSlider : UserControl, IDisposable
     private void MuteButton_Click(object sender, RoutedEventArgs e)
     {
         if (_level is not null)
-        {
             Change(_level with { IsMuted = !_level.IsMuted });
-        }
     }
 
     public void Dispose() => _volume?.Dispose();

@@ -35,9 +35,7 @@ public sealed class AirPodsMonitor : IDisposable
     private void StopWatcher()
     {
         if (_watcher is null)
-        {
             return;
-        }
 
         _watcher.Received -= OnReceived;
         _watcher.Stopped -= OnStopped;
@@ -48,22 +46,16 @@ public sealed class AirPodsMonitor : IDisposable
     private void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
     {
         if (args.RawSignalStrengthInDBm < MinimumRssi)
-        {
             return;
-        }
 
         foreach (var manufacturerData in args.Advertisement.ManufacturerData)
         {
             if (manufacturerData.CompanyId != AirPodsAdvertisementParser.AppleCompanyId)
-            {
                 continue;
-            }
 
             var status = AirPodsAdvertisementParser.Parse(manufacturerData.Data.ToArray());
             if (status is null)
-            {
                 continue;
-            }
 
             AirPodsStatus selected;
             lock (_lock)
@@ -78,9 +70,7 @@ public sealed class AirPodsMonitor : IDisposable
     private void OnStopped(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementWatcherStoppedEventArgs args)
     {
         if (args.Error != BluetoothError.Success)
-        {
             ScanFailed?.Invoke(args.Error);
-        }
     }
 
     public void Dispose() => StopWatcher();

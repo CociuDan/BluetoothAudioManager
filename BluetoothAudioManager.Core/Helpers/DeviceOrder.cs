@@ -25,13 +25,9 @@ public static class DeviceOrder
         {
             var index = merged.FindIndex(other => string.Equals(other, key, StringComparison.OrdinalIgnoreCase));
             if (index >= 0)
-            {
                 position = index;
-            }
             else
-            {
                 merged.Insert(++position, key);
-            }
         }
 
         return merged;
@@ -42,9 +38,7 @@ public static class DeviceOrder
         for (var index = 0; index < saved.Count; index++)
         {
             if (string.Equals(saved[index], key, StringComparison.OrdinalIgnoreCase))
-            {
                 return index;
-            }
         }
 
         return int.MaxValue;

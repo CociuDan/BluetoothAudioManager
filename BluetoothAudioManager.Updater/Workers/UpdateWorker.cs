@@ -41,9 +41,7 @@ public sealed class UpdateWorker : BackgroundService
                 // Turned off in the app's settings, it only checks when the app asks.
                 var settings = UpdaterSettings.Load();
                 if (settings.CheckAutomatically)
-                {
                     await CheckAsync(askedByApp: false, stop);
-                }
 
                 await Task.Delay(settings.CheckEvery, stop);
             }
@@ -113,9 +111,7 @@ public sealed class UpdateWorker : BackgroundService
     private static bool SetStartup(PipeClient client, bool on)
     {
         if (InstallLayout.InstallFolder is not { } installFolder || !IsInstalledApp(client, installFolder))
-        {
             return false;
-        }
 
         try
         {
@@ -158,15 +154,11 @@ public sealed class UpdateWorker : BackgroundService
 
             // Asked for again, it's no longer dismissed, so the checks on the schedule keep offering it.
             if (latest.Version == InstallLayout.DismissedVersion)
-            {
                 RecordDismissed(null);
-            }
 
             // Already downloaded and unpacked, there's nothing to do but keep offering it.
             if (_status is { State: UpdateState.Ready } ready && ready.Version == latest.Version && _ready is not null)
-            {
                 return _status;
-            }
 
             // Asked meanwhile, the status says it's being prepared, which the app's settings show, until it's ready.
             _ready = null;
@@ -211,9 +203,7 @@ public sealed class UpdateWorker : BackgroundService
 
             // A version already downloaded can still be installed. One that didn't finish downloading isn't offered.
             if (_status.State != UpdateState.Ready)
-            {
                 _status = new UpdateStatus(UpdateState.None);
-            }
 
             return _status.State == UpdateState.Ready ? _status : new UpdateStatus(UpdateState.Failed);
         }
@@ -232,9 +222,7 @@ public sealed class UpdateWorker : BackgroundService
         if (InstallLayout.InstallFolder is not { } installFolder
             || !IsInstalledApp(client, installFolder)
             || Volatile.Read(ref _installing) == 1)
-        {
             return false;
-        }
 
         // Waits for a check that's under way, so its files aren't deleted while it writes them.
         await _checkGate.WaitAsync(stop);
@@ -269,13 +257,9 @@ public sealed class UpdateWorker : BackgroundService
             using var machine = InstallLayout.OpenMachineKey();
             using var key = machine.CreateSubKey(InstallLayout.RegistryKeyPath);
             if (version is null)
-            {
                 key.DeleteValue(InstallLayout.DismissedVersionValue, throwOnMissingValue: false);
-            }
             else
-            {
                 key.SetValue(InstallLayout.DismissedVersionValue, version);
-            }
         }
         catch (Exception exception)
         {
@@ -291,9 +275,7 @@ public sealed class UpdateWorker : BackgroundService
     private static async Task PrepareAsync(ReleaseSetup setup, string path, CancellationToken stop)
     {
         if (InstallLayout.InstallFolder is not { } installFolder || InstallLayout.StagedVersion(installFolder) == setup.Version)
-        {
             return;
-        }
 
         try
         {
@@ -302,9 +284,7 @@ public sealed class UpdateWorker : BackgroundService
             {
                 using var process = Process.Start(SetupStart(path, InstallLayout.PrepareArgument));
                 if (process is not null)
-                {
                     await process.WaitForExitAsync(stop);
-                }
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -325,9 +305,7 @@ public sealed class UpdateWorker : BackgroundService
             || InstallLayout.InstallFolder is not { } installFolder
             || !IsInstalledApp(client, installFolder)
             || Interlocked.Exchange(ref _installing, 1) == 1)
-        {
             return false;
-        }
 
         var handedOver = false;
         try
@@ -362,9 +340,7 @@ public sealed class UpdateWorker : BackgroundService
         finally
         {
             if (!handedOver)
-            {
                 Interlocked.Exchange(ref _installing, 0);
-            }
         }
     }
 
@@ -424,9 +400,7 @@ public sealed class UpdateWorker : BackgroundService
         start.ArgumentList.Add(InstallLayout.SessionOption);
         start.ArgumentList.Add(sessionId.ToString());
         if (showWindow)
-        {
             start.ArgumentList.Add(InstallLayout.WindowOption);
-        }
 
         Process.Start(start)?.Dispose();
     }
@@ -493,9 +467,7 @@ public sealed class UpdateWorker : BackgroundService
         try
         {
             if (Directory.Exists(folder))
-            {
                 Directory.Delete(folder, recursive: true);
-            }
         }
         catch (Exception exception)
         {
@@ -511,9 +483,7 @@ public sealed class UpdateWorker : BackgroundService
     private bool SetAutomatic(PipeClient client, bool on, CancellationToken stop)
     {
         if (InstallLayout.InstallFolder is not { } installFolder || !IsInstalledApp(client, installFolder))
-        {
             return false;
-        }
 
         var settings = UpdaterSettings.Load();
         settings.CheckAutomatically = on;
@@ -521,9 +491,7 @@ public sealed class UpdateWorker : BackgroundService
         UpdaterLog.Write($"Checking for updates by itself turned {(on ? "on" : "off")}, from session {client.SessionId}.");
 
         if (on)
-        {
             _ = Task.Run(() => CheckAsync(askedByApp: false, stop), stop);
-        }
         else
         {
             _status = new UpdateStatus(UpdateState.None);

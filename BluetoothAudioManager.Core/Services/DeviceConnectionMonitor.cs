@@ -71,14 +71,10 @@ public sealed class DeviceConnectionMonitor(Func<string, bool> nameMatches) : IA
             var remaining = deadline - DateTimeOffset.Now;
             var wait = remaining < ConnectRetryEvery ? remaining : ConnectRetryEvery;
             if (await WaitForStateAsync(DeviceConnectionState.Connected, wait))
-            {
                 return DeviceActionResult.Succeeded;
-            }
 
             if (DateTimeOffset.Now >= deadline)
-            {
                 return anyRequested ? DeviceActionResult.TimedOut : DeviceActionResult.NoAudioOutput;
-            }
         }
     }
 
@@ -96,9 +92,7 @@ public sealed class DeviceConnectionMonitor(Func<string, bool> nameMatches) : IA
     {
         var disconnected = await DisconnectAsync(timeout);
         if (disconnected != DeviceActionResult.Succeeded)
-        {
             return disconnected;
-        }
 
         await Task.Delay(ReconnectPause);
         return await ConnectAsync(timeout);
@@ -115,9 +109,7 @@ public sealed class DeviceConnectionMonitor(Func<string, bool> nameMatches) : IA
     private async Task<DeviceActionResult> FinishAsync(int requests, DeviceConnectionState state, TimeSpan timeout)
     {
         if (requests == 0)
-        {
             return DeviceActionResult.NoAudioOutput;
-        }
 
         return await WaitForStateAsync(state, timeout) ? DeviceActionResult.Succeeded : DeviceActionResult.TimedOut;
     }
@@ -128,9 +120,7 @@ public sealed class DeviceConnectionMonitor(Func<string, bool> nameMatches) : IA
         while (DateTimeOffset.Now < deadline)
         {
             if (State == state)
-            {
                 return true;
-            }
 
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }

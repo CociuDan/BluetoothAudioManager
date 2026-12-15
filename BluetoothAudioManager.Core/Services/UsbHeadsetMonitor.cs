@@ -39,9 +39,7 @@ public sealed class UsbHeadsetMonitor(string adapterName, JabraHeadsets? jabra =
         try
         {
             if (jabra is null || !await jabra.ConnectAsync(adapterName, timeout))
-            {
                 return DeviceActionResult.TimedOut;
-            }
         }
         catch (Exception)
         {
@@ -57,9 +55,7 @@ public sealed class UsbHeadsetMonitor(string adapterName, JabraHeadsets? jabra =
         try
         {
             if (jabra is null || !await jabra.DisconnectAsync(adapterName))
-            {
                 return DeviceActionResult.TimedOut;
-            }
         }
         catch (Exception)
         {
@@ -73,9 +69,7 @@ public sealed class UsbHeadsetMonitor(string adapterName, JabraHeadsets? jabra =
     {
         var disconnected = await DisconnectAsync(timeout);
         if (disconnected != DeviceActionResult.Succeeded)
-        {
             return disconnected;
-        }
 
         await Task.Delay(ReconnectPause);
         return await ConnectAsync(timeout);
@@ -94,9 +88,7 @@ public sealed class UsbHeadsetMonitor(string adapterName, JabraHeadsets? jabra =
         {
             await FindDevicesAsync();
             if (State == state)
-            {
                 return DeviceActionResult.Succeeded;
-            }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500));
         }

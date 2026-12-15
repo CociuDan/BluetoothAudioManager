@@ -48,9 +48,7 @@ internal sealed class AppUpdater : IDisposable
     public void Start()
     {
         if (!IsInstalled)
-        {
             return;
-        }
 
         _timer.Start();
         _ = AnnounceStatusAsync();
@@ -78,9 +76,7 @@ internal sealed class AppUpdater : IDisposable
         var dismissed = IsInstalled
             && await UpdaterPipe.SendAsync($"{UpdaterPipe.DismissCommand} {version}", DismissTimeout) == UpdaterPipe.OkReply;
         if (!dismissed)
-        {
             _announced = null;
-        }
 
         return dismissed;
     }
@@ -96,14 +92,10 @@ internal sealed class AppUpdater : IDisposable
     public async Task<(string Version, string Notes)?> LatestReleaseNotesAsync()
     {
         if (!IsInstalled)
-        {
             return null;
-        }
 
         if (_readyStatus is { State: UpdateState.Ready, Version: { } version, Notes: { } notes })
-        {
             return (version, notes);
-        }
 
         var reply = await UpdaterPipe.SendAsync(UpdaterPipe.ReleaseNotesCommand, ReleaseNotesTimeout);
         return UpdaterPipe.ParseReleaseNotes(reply);
@@ -124,9 +116,7 @@ internal sealed class AppUpdater : IDisposable
     public async Task<bool?> IsAutomaticAsync()
     {
         if (!IsInstalled)
-        {
             return null;
-        }
 
         return await UpdaterPipe.SendAsync(UpdaterPipe.AutomaticCommand, QuickTimeout) switch
         {

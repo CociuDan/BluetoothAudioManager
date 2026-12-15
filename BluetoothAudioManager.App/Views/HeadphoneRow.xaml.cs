@@ -8,6 +8,7 @@ using BluetoothAudioManager.Core.Enums;
 using BluetoothAudioManager.Core.Interfaces;
 using BluetoothAudioManager.Core.Models;
 using BluetoothAudioManager.Core.Services;
+using BluetoothAudioManager.Shared.Extensions;
 
 namespace BluetoothAudioManager.App.Views;
 
@@ -66,7 +67,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
         Header.SettingsClicked += () => ShowSettings(BatterySetting.Visibility != Visibility.Visible);
         Header.StateChanged += OnStateChanged;
         Header.DragStarted += () => DragStarted?.Invoke();
-        _batteryTimer.Tick += (_, _) => RefreshBattery();
+        _batteryTimer.Tick += (_, _) => RefreshBatteryAsync().Forget();
 
         Header.Follow(_connection);
         VolumeControl.Follow(new DeviceVolume(_connection.Matches), title, _settings, DeviceName);
@@ -110,9 +111,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
         set
         {
             if (value == _title)
-            {
                 return;
-            }
 
             _title = value;
             Header.Title = value;
@@ -129,7 +128,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
     /// <summary>Checks the output again, along with its volume, as Windows adds and removes outputs as devices connect.</summary>
     public void RefreshOutputState()
     {
-        Header.RefreshOutputState();
+        Header.RefreshOutputStateAsync().Forget();
         VolumeControl.Refresh();
     }
 
@@ -148,7 +147,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
     }
 
     /// <summary>Reads the battery now, rather than waiting for the next regular check.</summary>
-    public async void RefreshBattery()
+    public async Task RefreshBatteryAsync()
     {
         BatteryReading? reading = null;
 
@@ -183,9 +182,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
 
         var saved = SavedLowBattery;
         if (saved.Enabled && _lowBatteryWatcher.UpdatePart(_title, reading, saved.Level) is { } message)
-        {
             LowBatteryAlert?.Invoke($"{_title} battery low", message);
-        }
     }
 
     // Shows the earbuds layout or the single picture, whichever this row uses, or neither while settings are open.
@@ -199,12 +196,10 @@ public partial class HeadphoneRow : UserControl, IDisposable
     {
         // Settings can only be opened while connected, so they close when the device disconnects.
         if (state != DeviceConnectionState.Connected)
-        {
             ShowSettings(false);
-        }
 
         VolumeControl.Refresh();
-        RefreshBattery();
+        RefreshBatteryAsync().Forget();
     }
 
     private void OnLowBatteryChanged(bool enabled, int level)

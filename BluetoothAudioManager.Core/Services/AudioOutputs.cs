@@ -23,9 +23,7 @@ public static class AudioOutputs
             try
             {
                 if (BluetoothAudioEndpoint.GetFriendlyName(device) is { } name)
-                {
                     names.Add(name);
-                }
             }
             catch (Exception)
             {

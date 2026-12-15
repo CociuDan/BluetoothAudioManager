@@ -100,9 +100,7 @@ public sealed class DeviceVolume(Func<string, bool> nameMatches) : IAudioEndpoin
             var level = new VolumeLevel(ToPercent(data.MasterVolume), data.Muted != 0);
             Current = level;
             if (data.EventContext != OwnChange)
-            {
                 Changed?.Invoke(level);
-            }
         }
         catch (Exception)
         {
@@ -119,9 +117,7 @@ public sealed class DeviceVolume(Func<string, bool> nameMatches) : IAudioEndpoin
         lock (_gate)
         {
             if (_endpoint is null)
-            {
                 return;
-            }
 
             try
             {
@@ -138,9 +134,7 @@ public sealed class DeviceVolume(Func<string, bool> nameMatches) : IAudioEndpoin
     private VolumeLevel? Read()
     {
         if (_endpoint is null)
-        {
             return null;
-        }
 
         try
         {

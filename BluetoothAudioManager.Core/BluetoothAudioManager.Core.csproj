@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\BluetoothAudioManager.Shared\BluetoothAudioManager.Shared.csproj" />
+  </ItemGroup>
+
   <!-- Jabra's kit, for Jabra headsets' names and battery levels. Versions match Jabra's own sample. -->
   <ItemGroup>
     <PackageReference Include="Jabra.DeviceConnector.Windows" Version="2.3.10" />

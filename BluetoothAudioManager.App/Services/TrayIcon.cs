@@ -1,4 +1,5 @@
 using System.Drawing;
+using BluetoothAudioManager.Shared.Extensions;
 using Forms = System.Windows.Forms;
 
 namespace BluetoothAudioManager.App.Services;
@@ -31,7 +32,10 @@ internal sealed class TrayIcon : IDisposable
             Checked = StartupRegistration.IsEnabled,
         };
         // Shows what actually happened, such as when the updater couldn't undo Task Manager turning it off for everyone.
-        startWithSystem.Click += async (_, _) => startWithSystem.Checked = await StartupRegistration.SetEnabledAsync(startWithSystem.Checked);
+        startWithSystem.Click += (_, _) => SetStartWithSystemAsync().Forget();
+
+        async Task SetStartWithSystemAsync() =>
+            startWithSystem.Checked = await StartupRegistration.SetEnabledAsync(startWithSystem.Checked);
 
         _menu = new Forms.ContextMenuStrip();
 
@@ -66,9 +70,7 @@ internal sealed class TrayIcon : IDisposable
         _notifyIcon.MouseClick += (_, e) =>
         {
             if (e.Button == Forms.MouseButtons.Left)
-            {
                 onClick();
-            }
         };
     }
 

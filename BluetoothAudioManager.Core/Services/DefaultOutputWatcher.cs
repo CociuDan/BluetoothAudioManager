@@ -36,9 +36,7 @@ public sealed class DefaultOutputWatcher : IMMNotificationClient, IDisposable
     {
         // Windows sends one of these per role, and each output change only needs one refresh.
         if (flow == RenderFlow && role == MultimediaRole)
-        {
             Changed?.Invoke();
-        }
 
         return Success;
     }

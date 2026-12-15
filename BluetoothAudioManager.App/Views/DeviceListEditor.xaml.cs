@@ -107,13 +107,9 @@ public partial class DeviceListEditor : UserControl
         {
             state.Text = entry.Shown ? "Shown" : "Hidden";
             if (entry.Shown)
-            {
                 name.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
-            }
             else
-            {
                 name.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-            }
         }
 
         toggle.Click += (_, _) =>
@@ -137,16 +133,12 @@ public partial class DeviceListEditor : UserControl
     private void EntriesPanel_MouseMove(object sender, MouseEventArgs e)
     {
         if (_draggedLine is not { Tag: DeviceListEntry entry } line)
-        {
             return;
-        }
 
         var from = EntriesPanel.Children.IndexOf(line);
         var to = Math.Clamp((int)(e.GetPosition(EntriesPanel).Y / LineHeight), 0, _entries.Count - 1);
         if (to == from)
-        {
             return;
-        }
 
         EntriesPanel.Children.Remove(line);
         EntriesPanel.Children.Insert(to, line);
@@ -161,14 +153,10 @@ public partial class DeviceListEditor : UserControl
     private void StopDrag()
     {
         if (_draggedLine is { } line)
-        {
             line.ClearValue(BackgroundProperty);
-        }
 
         _draggedLine = null;
         if (EntriesPanel.IsMouseCaptured)
-        {
             EntriesPanel.ReleaseMouseCapture();
-        }
     }
 }

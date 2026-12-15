@@ -44,9 +44,7 @@ internal static class StartupLog
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
                 var file = new FileInfo(FilePath);
                 if (file.Exists && file.Length > MaxBytes)
-                {
                     file.Delete();
-                }
 
                 File.AppendAllText(FilePath, $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}");
             }

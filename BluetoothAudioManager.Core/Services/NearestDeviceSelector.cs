@@ -17,9 +17,7 @@ public sealed class NearestDeviceSelector(TimeSpan window)
         foreach (var (key, sample) in _latestByAddress)
         {
             if (now - sample.ReceivedAt > window)
-            {
                 _latestByAddress.Remove(key);
-            }
         }
 
         return _latestByAddress.Values.MaxBy(sample => sample.Rssi)!.Status;

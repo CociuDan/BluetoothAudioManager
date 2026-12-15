@@ -36,9 +36,7 @@ internal static class UserCleanup
         using var machine = InstallLayout.OpenMachineKey();
         using var list = machine.OpenSubKey(ProfileListPath);
         if (list is null)
-        {
             yield break;
-        }
 
         foreach (var sid in list.GetSubKeyNames().Where(sid => sid.StartsWith(PersonSidPrefix, StringComparison.Ordinal)))
         {
@@ -46,9 +44,7 @@ internal static class UserCleanup
             if (profile?.GetValue("ProfileImagePath") is string path
                 && Environment.ExpandEnvironmentVariables(path) is var folder
                 && Directory.Exists(folder))
-            {
                 yield return (sid, folder);
-            }
         }
     }
 
@@ -76,22 +72,16 @@ internal static class UserCleanup
                        Path.Combine(profile, "AppData", "Local", "Microsoft", "Windows", "UsrClass.dat"), $"BluetoothAudioManager_{sid}_Classes"))
             {
                 if (classes is not null)
-                {
                     notificationIds = RemoveNotificationRegistrations(classes.Root);
-                }
             }
 
             using var hive = UserHive.Open(Path.Combine(profile, "NTUSER.DAT"), $"BluetoothAudioManager_{sid}");
             if (hive is not null)
-            {
                 RemoveSettings(hive.Root, notificationIds);
-            }
         }
 
         foreach (var id in notificationIds)
-        {
             DeleteFolder(Path.Combine(profile, "AppData", "Local", "ToastNotificationManagerCompat", "Apps", id));
-        }
     }
 
     /// <summary>
@@ -102,9 +92,7 @@ internal static class UserCleanup
     {
         using var ids = classes.OpenSubKey("AppUserModelId", writable: true);
         if (ids is null)
-        {
             return [];
-        }
 
         List<string> removed = [];
         foreach (var id in ids.GetSubKeyNames())
@@ -118,15 +106,11 @@ internal static class UserCleanup
             }
 
             if (!isOurs)
-            {
                 continue;
-            }
 
             ids.DeleteSubKeyTree(id, throwOnMissingSubKey: false);
             if (activator is not null)
-            {
                 classes.DeleteSubKeyTree($@"CLSID\{activator}", throwOnMissingSubKey: false);
-            }
 
             removed.Add(id);
         }
@@ -138,9 +122,7 @@ internal static class UserCleanup
     private static bool StartsTheApp(RegistryKey classes, string? activator)
     {
         if (activator is null)
-        {
             return false;
-        }
 
         using var server = classes.OpenSubKey($@"CLSID\{activator}\LocalServer32");
         return server?.GetValue(null) is string command
@@ -165,9 +147,7 @@ internal static class UserCleanup
 
         using var settings = user.OpenSubKey(NotificationSettingsPath, writable: true);
         foreach (var id in notificationIds)
-        {
             settings?.DeleteSubKeyTree(id, throwOnMissingSubKey: false);
-        }
     }
 
     // Waits a little for locked files, and leaves any still locked for Windows to delete when it restarts.

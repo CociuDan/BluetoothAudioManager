@@ -16,9 +16,7 @@ public static class PackageArchive
     public static void ExtractFolder(ZipArchive archive, string folderName, string destination, Action<double>? progress = null)
     {
         if (Directory.Exists(destination))
-        {
             Directory.Delete(destination, recursive: true);
-        }
 
         Directory.CreateDirectory(destination);
 
@@ -29,9 +27,7 @@ public static class PackageArchive
             .ToList();
 
         if (entries.Count == 0)
-        {
             throw new InvalidDataException($"The package has no {folderName} folder.");
-        }
 
         for (var index = 0; index < entries.Count; index++)
         {
@@ -40,15 +36,11 @@ public static class PackageArchive
             var target = Path.GetFullPath(Path.Combine(root, relative));
 
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-            {
                 throw new InvalidDataException($"The package has a file outside its {folderName} folder.");
-            }
 
             // Folders are listed with a trailing slash and no data.
             if (relative.Length == 0 || relative.EndsWith('/'))
-            {
                 Directory.CreateDirectory(target);
-            }
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);

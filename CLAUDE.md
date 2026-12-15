@@ -1,0 +1,78 @@
+# Bluetooth Audio Manager
+
+A Windows tray app (C#, WPF, .NET 10) for Bluetooth headphones: battery levels, connecting, the system output, volume, AirPods ear detection and Jabra headsets. Projects: App, Core, Installer, Shared, Tests and Updater, in `BluetoothAudioManager.slnx`, plus tools under `tools/`.
+
+## Code style
+
+### Layout
+- One class, record, enum or interface per file, named after it.
+- Files go in folders by kind: `Models`, `Services`, `Helpers`, `Enums`, `Interfaces`, `Interop`, `Views`, `Extensions`, `Parsers`, `Workers`.
+- Use file-scoped namespaces that match the folder, such as `namespace BluetoothAudioManager.Core.Services;`.
+- Members go in this order: constants, static fields, fields, constructor, public members, then private ones. `Dispose` comes last.
+- Indent with 4 spaces. Braces go on lines of their own (Allman style).
+- Nullable reference types and implicit usings are on. Put `System.*` usings first, then the project's own, then aliases.
+
+### Naming
+- PascalCase for types, methods, properties, events, constants and static readonly fields.
+- `_camelCase` for private instance fields.
+- `Async` at the end of every method that returns a `Task`.
+- XAML event handlers are named `Element_Event`, such as `CheckNowButton_Click`.
+
+### var
+- Use `var` for every local the compiler can infer, including `foreach`, `for` and `using` variables. Write `var point = new Point(1, 2);`, not `Point point = new(1, 2);`.
+- Write one declaration per line. Give a literal the right type rather than naming the type: `var score = 200.0;`.
+- Write the type only where `var` can't express it:
+  - The local starts as `null`: `string? path = null;`
+  - The local has no value yet: `bool switched;`
+  - The local is set from a collection expression: `List<string> removed = [];`
+  - A ternary picks between two different types: `IAudioDeviceConnection connection = isUsb ? new A() : new B();`
+  - The number type matters: `for (uint i = 0; i < count; i++)`
+  - `dynamic`
+  - A `foreach` over a non-generic collection that needs a cast: `foreach (UIElement row in panel.Children)`
+- In `out` arguments, write `out var x`.
+
+### if, else and loops
+- Never put the body on the same line as the condition. Write neither `if (x) return;` nor `if (x) { y(); }`.
+- A body of one statement on one line has no braces and goes on the next line:
+  ```csharp
+  if (!_checking)
+      CheckNowButton.Content = "Check now";
+  ```
+- A body longer than one line keeps braces, each on its own line. This includes bodies with a comment and a single statement that wraps onto more lines.
+- The exception is a one-line body that declares a variable (`var x = ...;`): it needs braces, as C# requires them.
+- Ternaries (`a ? b : c`) are fine and used widely.
+
+### async
+- Never use `async void`, including async lambdas on events (`x.Click += async (_, _) => ...`).
+- Write the work as `async Task XAsync()`. Wherever it has to start without waiting (a XAML handler, a timer tick, an `Action` callback), call `XAsync().Forget()` from a plain method or lambda:
+  ```csharp
+  private void CheckNowButton_Click(object sender, RoutedEventArgs e) => CheckNowAsync().Forget();
+  ```
+- `Forget()` is in `BluetoothAudioManager.Shared/Extensions/TaskExtensions.cs`. It raises a failure again where the task started, so nothing fails silently.
+
+### Other conventions
+- Use expression-bodied members (`=>`) for one-line methods and properties.
+- Write `is null` and `is not null`, and use patterns (`is { } value`, `is { State: UpdateState.Ready }`).
+- Use collection expressions (`[]`, `[a, b]`) where the type is already given, such as in fields, arguments and return values.
+- Every public member gets a `<summary>` doc comment.
+- Comments explain why, in plain language, not what the next line does.
+- `catch (Exception)` with no handling needs a comment saying why the failure is fine.
+
+### UI
+- Header buttons use the `CaptionButton` style, 46 × 32.
+- The Settings page has no descriptions under its settings. Don't add them back.
+- User-facing text is plain language. Refer to people as they/them.
+
+## Working on this project
+
+- **Design changes go to the draft first:** https://claude.ai/artifact/4VwCC2omZBSoLuQ1LtCNYc. They reach the app only after the user says "Yes, add to app". If a change reaches the app first, bring the draft back in line.
+- **The user builds, runs and tests the app.** Don't do it yourself, and say when changes are unbuilt.
+- **The user commits and pushes.** Don't offer to.
+- **No Claude attribution** in commits or PRs: no `Co-Authored-By: Claude`, no "Generated with Claude Code".
+- **Secrets:**
+  - The Jabra partner key lives only in `%AppData%\BluetoothAudioManager\settings.json` (`JabraPartnerKey`), never in code or the repository.
+  - Tokens never go in the repository or the chat.
+  - `UPDATE_TOKEN` stays read-only, and `VARIABLES_TOKEN` is only for CI.
+- **Logs** for checking updates and startup:
+  - `C:\ProgramData\BluetoothAudioManager\updater.log`
+  - `%LocalAppData%\BluetoothAudioManager\startup.log`

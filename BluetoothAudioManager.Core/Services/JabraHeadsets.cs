@@ -3,6 +3,7 @@ using Jabra.NET.Sdk.Core.Types;
 using Jabra.NET.Sdk.DevicePairing;
 using Jabra.NET.Sdk.Properties;
 using BluetoothAudioManager.Core.Models;
+using BluetoothAudioManager.Shared.Extensions;
 
 namespace BluetoothAudioManager.Core.Services;
 
@@ -40,7 +41,7 @@ public sealed class JabraHeadsets : IDisposable
         // Listening starts before the kit looks for devices, so none are missed.
         lock (_lock)
         {
-            _subscriptions.Add(sdk.DeviceAdded.Subscribe(device => OnDeviceAdded(device, properties)));
+            _subscriptions.Add(sdk.DeviceAdded.Subscribe(device => OnDeviceAddedAsync(device, properties).Forget()));
             _subscriptions.Add(sdk.DeviceRemoved.Subscribe(OnDeviceRemoved));
         }
 
@@ -62,9 +63,7 @@ public sealed class JabraHeadsets : IDisposable
             var headset = headsets.FirstOrDefault(headset => string.Equals(headset.AdapterName, adapterName, StringComparison.OrdinalIgnoreCase))
                 ?? (headsets.Count == 1 ? headsets[0] : null);
             if (headset is null)
-            {
                 return null;
-            }
 
             var copies = headsets.Where(other => string.Equals(other.Name, headset.Name, StringComparison.OrdinalIgnoreCase)).ToList();
             var level = headset.BatteryPercent
@@ -78,9 +77,7 @@ public sealed class JabraHeadsets : IDisposable
     public string? HeadsetNameFor(string adapterName)
     {
         if (FindByAdapter(adapterName)?.Name is { } name)
-        {
             return name;
-        }
 
         lock (_lock)
         {
@@ -102,23 +99,17 @@ public sealed class JabraHeadsets : IDisposable
     public async Task<bool> ConnectAsync(string adapterName, TimeSpan timeout)
     {
         if (AdapterFor(adapterName) is not { } adapter)
-        {
             return false;
-        }
 
         var paired = await adapter.GetPairingList();
         if (paired.Any(entry => entry.ConnectionStatus == BluetoothConnectionStatus.CONNECTED))
-        {
             return true;
-        }
 
         var lastName = HeadsetNameFor(adapterName);
         var headset = paired.FirstOrDefault(entry => string.Equals(entry.BluetoothName, lastName, StringComparison.OrdinalIgnoreCase))
             ?? paired.FirstOrDefault();
         if (headset is null)
-        {
             return false;
-        }
 
         await adapter.ConnectTo(headset, timeout);
         return true;
@@ -129,16 +120,12 @@ public sealed class JabraHeadsets : IDisposable
     public async Task<bool> DisconnectAsync(string adapterName)
     {
         if (AdapterFor(adapterName) is not { } adapter)
-        {
             return false;
-        }
 
         foreach (var entry in await adapter.GetPairingList())
         {
             if (entry.ConnectionStatus == BluetoothConnectionStatus.CONNECTED)
-            {
                 await adapter.DisconnectFrom(entry);
-            }
         }
 
         return true;
@@ -152,7 +139,7 @@ public sealed class JabraHeadsets : IDisposable
         }
     }
 
-    private async void OnDeviceAdded(IDevice device, IPropertyFactory properties)
+    private async Task OnDeviceAddedAsync(IDevice device, IPropertyFactory properties)
     {
         // Adapters the kit can control are kept for connecting, and aren't headsets themselves.
         try
@@ -220,9 +207,7 @@ public sealed class JabraHeadsets : IDisposable
         {
             // Only headsets already listed for their level or adapter are updated.
             if (_headsets.GetValueOrDefault(device) is not { } current || current.IsCharging == isCharging)
-            {
                 return;
-            }
 
             _headsets[device] = current with { IsCharging = isCharging };
         }
@@ -253,15 +238,11 @@ public sealed class JabraHeadsets : IDisposable
             // The adapter is a Jabra device too, connected directly, and isn't a headset to list.
             var current = _headsets.GetValueOrDefault(device);
             if (adapter is null && current is null)
-            {
                 return;
-            }
 
             _headsets[device] = new JabraHeadsetStatus(device.Name, adapter, current?.BatteryPercent, current?.IsCharging == true);
             if (adapter is not null)
-            {
                 _lastHeadsetNames[adapter] = device.Name;
-            }
         }
 
         Changed?.Invoke();
@@ -272,9 +253,7 @@ public sealed class JabraHeadsets : IDisposable
         // Only devices that report a level are listed, which leaves out the adapter.
         // A reading without a level, which a charging headset can send, keeps the level it had.
         if (percent is null)
-        {
             return;
-        }
 
         lock (_lock)
         {

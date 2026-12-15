@@ -53,9 +53,7 @@ internal static class WindowBackdrop
 #pragma warning restore WPF0001
 
             if (_surface is not null)
-            {
                 ApplyTheme(_surface);
-            }
         }
     }
 
@@ -77,9 +75,7 @@ internal static class WindowBackdrop
             _transparency = ClampTransparency(value);
 
             if (_surface is not null)
-            {
                 ApplyTheme(_surface);
-            }
         }
     }
 
@@ -145,9 +141,7 @@ internal static class WindowBackdrop
     {
         var handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero || !GetWindowRect(handle, out var bounds))
-        {
             return;
-        }
 
         var radius = CornerRadius * VisualTreeHelper.GetDpi(window).DpiScaleX;
         var region = RoundedRegion(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, radius);

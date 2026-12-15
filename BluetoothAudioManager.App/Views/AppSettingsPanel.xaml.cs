@@ -4,6 +4,7 @@ using System.Windows.Input;
 using BluetoothAudioManager.App.Models;
 using BluetoothAudioManager.App.Services;
 using BluetoothAudioManager.Shared.Enums;
+using BluetoothAudioManager.Shared.Extensions;
 using BluetoothAudioManager.Shared.Models;
 
 namespace BluetoothAudioManager.App.Views;
@@ -53,9 +54,9 @@ public partial class AppSettingsPanel : UserControl
         TransparencySlider.Value = WindowBackdrop.ClampTransparency(settings.Transparency);
         _showing = false;
         UpdateText();
-        ShowAutomaticUpdates();
+        ShowAutomaticUpdatesAsync().Forget();
         ShowUpdates();
-        FollowWorkInProgress();
+        FollowWorkInProgressAsync().Forget();
     }
 
     private void ShowUpdates()
@@ -79,19 +80,17 @@ public partial class AppSettingsPanel : UserControl
     {
         _updateReady = false;
         if (!_checking)
-        {
             CheckNowButton.Content = "Check now";
-        }
 
         ShowUpdates();
     }
 
-    private async void CheckNowButton_Click(object sender, RoutedEventArgs e)
+    private void CheckNowButton_Click(object sender, RoutedEventArgs e) => CheckNowAsync().Forget();
+
+    private async Task CheckNowAsync()
     {
         if (Updater is null || _checking)
-        {
             return;
-        }
 
         if (_updateReady)
         {
@@ -106,26 +105,20 @@ public partial class AppSettingsPanel : UserControl
         // The check answers once a new version is prepared for install, so meanwhile the button says how far it got.
         var check = Updater.CheckNowAsync();
         while (await Task.WhenAny(check, Task.Delay(StageCheckEvery)) != check)
-        {
             ShowStage(await Updater.StatusNowAsync());
-        }
 
         FinishWorking(await check, foundByCheck: true);
     }
 
     // A version the updater started preparing by itself shows the same way, until it's ready.
-    private async void FollowWorkInProgress()
+    private async Task FollowWorkInProgressAsync()
     {
         if (Updater is null || _checking || _updateReady)
-        {
             return;
-        }
 
         var status = await Updater.StatusNowAsync();
         if (status.State != UpdateState.Preparing)
-        {
             return;
-        }
 
         _checking = true;
         CheckNowButton.IsEnabled = false;
@@ -151,9 +144,7 @@ public partial class AppSettingsPanel : UserControl
         {
             ShowUpdateReady();
             if (foundByCheck)
-            {
                 UpdateFoundByCheck?.Invoke(version);
-            }
         }
 
         CheckNowButton.Content = _updateReady ? "Update now" : "Check now";
@@ -162,7 +153,7 @@ public partial class AppSettingsPanel : UserControl
     }
 
     // Asked of the updater each time, as someone else on the PC may have changed it. Hidden if it can't be asked.
-    private async void ShowAutomaticUpdates()
+    private async Task ShowAutomaticUpdatesAsync()
     {
         var on = Updater is null ? null : await Updater.IsAutomaticAsync();
         AutomaticUpdatesRow.Visibility = on is null ? Visibility.Collapsed : Visibility.Visible;
@@ -170,7 +161,9 @@ public partial class AppSettingsPanel : UserControl
         UpdateText();
     }
 
-    private async void AutomaticUpdatesToggle_Click(object sender, RoutedEventArgs e)
+    private void AutomaticUpdatesToggle_Click(object sender, RoutedEventArgs e) => SetAutomaticUpdatesAsync().Forget();
+
+    private async Task SetAutomaticUpdatesAsync()
     {
         var on = AutomaticUpdatesToggle.IsChecked == true;
         UpdateText();
@@ -189,9 +182,7 @@ public partial class AppSettingsPanel : UserControl
     private void ThemeToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_settings is null)
-        {
             return;
-        }
 
         _settings.UseLightTheme = ThemeToggle.IsChecked == true;
         _settings.Save();
@@ -200,7 +191,9 @@ public partial class AppSettingsPanel : UserControl
         ThemeChanged?.Invoke();
     }
 
-    private async void StartupToggle_Click(object sender, RoutedEventArgs e)
+    private void StartupToggle_Click(object sender, RoutedEventArgs e) => SetStartWithSystemAsync().Forget();
+
+    private async Task SetStartWithSystemAsync()
     {
         StartupToggle.IsEnabled = false;
         UpdateText();
@@ -214,9 +207,7 @@ public partial class AppSettingsPanel : UserControl
     private void RememberPositionToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_settings is null)
-        {
             return;
-        }
 
         _settings.RememberPosition = RememberPositionToggle.IsChecked == true;
         _settings.Save();
@@ -227,9 +218,7 @@ public partial class AppSettingsPanel : UserControl
     private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_settings is null || _showing)
-        {
             return;
-        }
 
         UpdateText();
         _settings.Transparency = (int)TransparencySlider.Value;

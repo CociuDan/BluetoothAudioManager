@@ -18,9 +18,7 @@ public static class DeviceBatteryReader
         foreach (var device in devices)
         {
             if (device.Properties.TryGetValue(BatteryProperty, out var value) && ParsePercent(value) is { } percent)
-            {
                 return percent;
-            }
         }
 
         return null;

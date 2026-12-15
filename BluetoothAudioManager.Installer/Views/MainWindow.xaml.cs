@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using BluetoothAudioManager.Installer.Services;
+using BluetoothAudioManager.Shared.Extensions;
 using Microsoft.Win32;
 
 namespace BluetoothAudioManager.Installer.Views;
@@ -38,12 +39,12 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog { Title = "Choose where to install Bluetooth Audio Manager" };
         if (dialog.ShowDialog(this) == true)
-        {
             FolderBox.Text = InstallFolder.ForPicked(dialog.FolderName);
-        }
     }
 
-    private async void Install_Click(object sender, RoutedEventArgs e)
+    private void Install_Click(object sender, RoutedEventArgs e) => InstallAsync().Forget();
+
+    private async Task InstallAsync()
     {
         if (!AppInstaller.HasPackage)
         {

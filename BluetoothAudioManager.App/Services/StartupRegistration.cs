@@ -37,20 +37,14 @@ internal static class StartupRegistration
         {
             using var run = Registry.CurrentUser.CreateSubKey(InstallLayout.RunKeyPath);
             if (enabled)
-            {
                 run.SetValue(InstallLayout.RunValueName, $"\"{GetExecutablePath()}\" {TrayArgument}");
-            }
             else
-            {
                 run.DeleteValue(InstallLayout.RunValueName, false);
-            }
         }
 
         // Settings' Startup page may have turned it off for this person only, which the app can undo itself.
         if (enabled)
-        {
             ClearTurnedOff(Registry.CurrentUser);
-        }
 
         return IsEnabled;
     }
@@ -62,9 +56,7 @@ internal static class StartupRegistration
     public static void RemoveOldPersonalSettingsIfInstalled()
     {
         if (!IsInstalled)
-        {
             return;
-        }
 
         using (var run = Registry.CurrentUser.OpenSubKey(InstallLayout.RunKeyPath, writable: true))
         {

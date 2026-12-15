@@ -37,9 +37,7 @@ public sealed class EarDetector
         }
 
         if (now - _pendingSince < Stability)
-        {
             return EarAction.None;
-        }
 
         _confirmedCount = count;
         _pendingCount = null;
@@ -47,9 +45,7 @@ public sealed class EarDetector
         if (count < confirmed)
         {
             if (_countWhenPaused is not null)
-            {
                 return EarAction.None;
-            }
 
             _countWhenPaused = confirmed;
             return EarAction.Pause;

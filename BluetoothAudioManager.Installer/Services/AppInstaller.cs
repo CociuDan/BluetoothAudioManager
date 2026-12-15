@@ -39,9 +39,7 @@ internal static class AppInstaller
         RunningApp.CloseEverywhere(installFolder);
         if (previous is not null
             && !string.Equals(Path.GetFullPath(previous), installFolder, StringComparison.OrdinalIgnoreCase))
-        {
             InstalledFiles.Remove(previous);
-        }
 
         // Emptied first, waiting a little for files a closing program hasn't let go of yet.
         InstalledFiles.DeleteFolder(InstallLayout.AppFolder(installFolder));
