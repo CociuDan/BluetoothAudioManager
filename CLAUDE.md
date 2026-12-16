@@ -63,6 +63,7 @@ A Windows tray app (C#, WPF, .NET 10) for Bluetooth headphones: battery levels, 
 - To add or update a package, change its `PackageVersion` there. To pin a package that only comes in through another one, add it there too.
 - `Directory.Build.props` turns on NuGet Audit for every package, including ones that come in through other packages. A known vulnerability of any severity fails the build (NU1901–NU1904). Being offline (NU1900) stays a warning.
 - Each project has a `packages.lock.json` with the exact version and content hash of every package it gets. A local restore updates it, and it's committed with the change that caused it. GitHub Actions restores in locked mode, so the build fails if a lock file is missing or out of date.
+- `global.json` pins the exact .NET SDK (no roll-forward), and CI installs that same one. The SDK chooses the version of packages it adds by itself, such as `Microsoft.NET.ILLink.Tasks` for the single-file installer, so a different SDK would change the lock files. To move to a newer SDK, change `global.json`, restore locally and commit the updated lock files.
 
 ### UI
 - Header buttons use the `CaptionButton` style, 46 × 32.

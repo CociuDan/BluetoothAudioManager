@@ -49,10 +49,12 @@ jobs:
           "number=$version" >> $env:GITHUB_OUTPUT
           "## Version $version" >> $env:GITHUB_STEP_SUMMARY
 
+      # Exactly the SDK global.json names, as on the PC that wrote the lock files: the SDK decides the version of
+      # packages it adds itself, such as the one for publishing the installer as a single file.
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Restore packages
         run: dotnet restore BluetoothAudioManager.slnx
