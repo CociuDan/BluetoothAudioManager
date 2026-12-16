@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly EarDetector _earDetector = new();
     private readonly LowBatteryWatcher _lowBatteryWatcher = new();
+    private readonly MemoryTrimmer _memoryTrimmer = new();
     private DefaultOutputWatcher? _outputWatcher;
     private AppUpdater? _updater;
     private readonly DispatcherTimer _earDetectionTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
@@ -143,7 +144,10 @@ public partial class MainWindow : Window
                 _otherRows.ForEach(row => row.ShowSettings(false));
                 ShowAppSettings(false);
                 ShowListEditor(false);
+                _memoryTrimmer.Schedule();
             }
+            else
+                _memoryTrimmer.Cancel();
         };
         ShowEarDetectionSetting();
         AirPodsLowBattery.Show(_settings.LowBatteryEnabled, _settings.LowBatteryLevel);
@@ -162,6 +166,7 @@ public partial class MainWindow : Window
         {
             _timer.Stop();
             _earDetectionTimer.Stop();
+            _memoryTrimmer.Cancel();
             AirPodsHeader.Stop();
             AirPodsVolume.Dispose();
             _monitor.Dispose();
@@ -184,6 +189,10 @@ public partial class MainWindow : Window
         _timer.Start();
         _earDetectionTimer.Tick += (_, _) => RunEarDetectionAsync().Forget();
         _earDetectionTimer.Start();
+
+        // Starting up loads far more than the app needs afterwards, so it's given back if the app starts in the tray.
+        if (!IsVisible)
+            _memoryTrimmer.Schedule();
     }
 
     /// <summary>Shows the window, or hides it if it's showing.</summary>
