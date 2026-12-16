@@ -14,6 +14,7 @@ public class UpdaterPipeTests
                      new UpdateStatus(UpdateState.Ready, "0.0.3"),
                      new UpdateStatus(UpdateState.Ready, "0.0.4", "## Changes\n\n- Added a feature\n- Fixed a bug"),
                      new UpdateStatus(UpdateState.Preparing, "0.0.5"),
+                     new UpdateStatus(UpdateState.Available, "0.0.6"),
                      new UpdateStatus(UpdateState.None),
                      new UpdateStatus(UpdateState.Failed),
                  })
@@ -38,6 +39,7 @@ public class UpdaterPipeTests
     [InlineData("ready")]
     [InlineData("downloading")]
     [InlineData("preparing")]
+    [InlineData("available")]
     [InlineData("something else")]
     public void Parse_AnythingElse_IsFailed(string? reply)
     {

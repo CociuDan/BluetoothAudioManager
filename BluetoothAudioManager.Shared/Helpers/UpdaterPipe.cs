@@ -7,7 +7,7 @@ namespace BluetoothAudioManager.Shared.Helpers;
 
 /// <summary>
 /// How the app talks to the updater service: one line asked, one line answered, over a local named pipe.
-/// The app can only ask for the status, a check, the install or dismissal of what the updater downloaded and checked
+/// The app can only ask for the status, a check, getting a found version ready, the install or dismissal of what the updater downloaded and checked
 /// itself, release notes, whether it checks by itself, or to start the app with the system again, so nothing can use
 /// the updater to run files of its own choosing.
 /// </summary>
@@ -20,6 +20,15 @@ public static class UpdaterPipe
 
     /// <summary>Checks GitHub now, downloads any update, then answers with the status.</summary>
     public const string CheckCommand = "check";
+
+    /// <summary>
+    /// Checks GitHub now without downloading anything, and answers with the status: available with the newer version, or
+    /// ready if that version is already prepared. Offers a dismissed version again, as someone asked.
+    /// </summary>
+    public const string FindCommand = "find";
+
+    /// <summary>Downloads, checks and unpacks the newer version, as a check does, then answers with the status.</summary>
+    public const string PrepareCommand = "prepare";
 
     /// <summary>Reads the latest release notes from GitHub.</summary>
     public const string ReleaseNotesCommand = "release-notes";
@@ -59,6 +68,7 @@ public static class UpdaterPipe
     private const string ReadyReply = "ready";
     private const string FailedReply = "failed";
     private const string PreparingReply = "preparing";
+    private const string AvailableReply = "available";
 
     // Older updaters reported downloading on its own, before preparing. Read as preparing, in case one answers.
     private const string DownloadingReply = "downloading";
@@ -72,6 +82,7 @@ public static class UpdaterPipe
             UpdateState.Ready when status.Version is { } version => $"{ReadyReply} {version}",
             UpdateState.Ready => FailedReply,
             UpdateState.Preparing when status.Version is { } version => $"{PreparingReply} {version}",
+            UpdateState.Available when status.Version is { } version => $"{AvailableReply} {version}",
             UpdateState.None => NoneReply,
             _ => FailedReply,
         };
@@ -91,6 +102,7 @@ public static class UpdaterPipe
         return parts switch
         {
             [PreparingReply or DownloadingReply, var version] => new UpdateStatus(UpdateState.Preparing, version),
+            [AvailableReply, var version] => new UpdateStatus(UpdateState.Available, version),
             [NoneReply] => new UpdateStatus(UpdateState.None),
             _ => new UpdateStatus(UpdateState.Failed),
         };

@@ -80,6 +80,9 @@ public partial class HeadphoneRow : UserControl, IDisposable
     /// <summary>Raised when the user presses on the drag handle, to start dragging the row to another place.</summary>
     public event Action? DragStarted;
 
+    /// <summary>Raised when the device connects or disconnects.</summary>
+    public event Action? ConnectionChanged;
+
     public string DeviceName { get; }
 
     public bool IsConnected => Header.State == DeviceConnectionState.Connected;
@@ -200,6 +203,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
 
         VolumeControl.Refresh();
         RefreshBatteryAsync().Forget();
+        ConnectionChanged?.Invoke();
     }
 
     private void OnLowBatteryChanged(bool enabled, int level)

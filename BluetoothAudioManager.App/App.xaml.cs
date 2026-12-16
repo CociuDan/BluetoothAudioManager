@@ -58,9 +58,11 @@ public partial class App : Application
         _trayIcon = new TrayIcon(_window.Toggle, ExitApp, InstallUpdate, CheckForUpdates, _updater.CurrentVersion);
         _updateNotification = new UpdateNotification(InstallUpdate, _window.ShowAndFocus);
         _window.LowBatteryAlert += _trayIcon.ShowNotification;
+        _window.TrayIconBlueChanged += _trayIcon.ShowBlue;
         _window.UpdateClicked += InstallUpdate;
         _window.UpdateDismissed += DismissUpdate;
         _updater.UpdateReady += OnUpdateReady;
+        _updater.UpdateAvailable += version => _trayIcon.ShowAvailable(version);
         _window.StartMonitoring();
         StartupLog.Mark("Devices watched");
         _showRequestWait = ThreadPool.RegisterWaitForSingleObject(
@@ -120,15 +122,18 @@ public partial class App : Application
         if (_updater is null)
             return;
 
-        var status = await _updater.CheckNowAsync();
+        var status = await _updater.FindAsync();
 
-        // A new version is announced by the tray menu and the window, as usual.
-        switch (status.State)
+        // A ready version is announced by the tray menu and the window, as usual.
+        switch (status)
         {
-            case UpdateState.None:
+            case { State: UpdateState.Available, Version: { } version }:
+                _trayIcon?.ShowInformation("Update available", $"Version {version} is available. Right-click this icon and choose Install {version} to get it.");
+                break;
+            case { State: UpdateState.None }:
                 _trayIcon?.ShowInformation("No update", $"Version {_updater.CurrentVersion} is the latest.");
                 break;
-            case UpdateState.Failed:
+            case { State: UpdateState.Failed }:
                 _trayIcon?.ShowInformation("Couldn't check for updates", "Check your internet connection and try again later.");
                 break;
         }
@@ -165,6 +170,15 @@ public partial class App : Application
         _installing = true;
 
         StartupLog.Write("Update now chosen.");
+
+        // A version only found by a check, such as from the tray menu's Install item, is got ready first.
+        if (_updater.ReadyVersion is null && (await _updater.PrepareAsync()).State != UpdateState.Ready)
+        {
+            _installing = false;
+            _trayIcon?.ShowInformation("Couldn't update", "The new version couldn't be downloaded. Check your internet connection and try again later.");
+            return;
+        }
+
         if (await _updater.InstallAsync(_window.IsVisible))
         {
             StartupLog.Write("The updater took the update, so the app closes.");

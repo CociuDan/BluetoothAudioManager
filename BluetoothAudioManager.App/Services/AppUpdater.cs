@@ -15,8 +15,11 @@ internal sealed class AppUpdater : IDisposable
     private static readonly TimeSpan AskEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan QuickTimeout = TimeSpan.FromSeconds(3);
 
-    // A check downloads any new version before answering, which can take a while.
-    private static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(10);
+    // Only asks GitHub, so it answers quickly.
+    private static readonly TimeSpan FindTimeout = TimeSpan.FromMinutes(1);
+
+    // Downloads and unpacks the new version before answering, which can take a while.
+    private static readonly TimeSpan PrepareTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan ReleaseNotesTimeout = TimeSpan.FromSeconds(15);
 
     // Dismissing waits for any check under way, then deletes the prepared files.
@@ -34,6 +37,9 @@ internal sealed class AppUpdater : IDisposable
     /// <summary>Raised with the new version once the updater has it downloaded and ready to install.</summary>
     public event Action<string>? UpdateReady;
 
+    /// <summary>Raised with the version when a check finds a newer one, before anything is downloaded.</summary>
+    public event Action<string>? UpdateAvailable;
+
     /// <summary>Whether this is the installed app, which the updater keeps up to date.</summary>
     public bool IsInstalled { get; } = InstallLayout.IsInstalledApp();
 
@@ -43,6 +49,9 @@ internal sealed class AppUpdater : IDisposable
     /// </summary>
     public string? CurrentVersion =>
         IsInstalled ? Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? InstallLayout.InstalledVersion : null;
+
+    /// <summary>The version the updater has ready to install, or null if there's none yet.</summary>
+    public string? ReadyVersion => _readyStatus?.Version;
 
     /// <summary>Starts asking the updater regularly whether it has a new version ready.</summary>
     public void Start()
@@ -55,13 +64,25 @@ internal sealed class AppUpdater : IDisposable
     }
 
     /// <summary>
-    /// Asks the updater to check GitHub now. A new version found is announced as usual, and so is one that was
-    /// dismissed, as asking for a check offers it again.
+    /// Asks the updater to look on GitHub now, without downloading anything. A newer version comes back as available,
+    /// or as ready if the updater already got it ready by itself, which is announced as usual. A dismissed version is
+    /// found again, as someone asked.
     /// </summary>
-    public async Task<UpdateStatus> CheckNowAsync()
+    public async Task<UpdateStatus> FindAsync()
     {
-        var status = UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.CheckCommand, CheckTimeout));
+        var status = UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.FindCommand, FindTimeout));
         _announced = null;
+        Announce(status);
+        return status;
+    }
+
+    /// <summary>
+    /// Asks the updater to download, check and unpack the newer version, for Install. Answers once it's ready, or
+    /// with the failure. Use <see cref="StatusNowAsync"/> meanwhile to follow it.
+    /// </summary>
+    public async Task<UpdateStatus> PrepareAsync()
+    {
+        var status = UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.PrepareCommand, PrepareTimeout));
         Announce(status);
         return status;
     }
@@ -138,10 +159,13 @@ internal sealed class AppUpdater : IDisposable
 
     private async Task AnnounceStatusAsync() => Announce(await StatusAsync());
 
-    // Each new version is announced once.
+    // Each ready version is announced once. A found one is passed on each time, as it only names the tray menu's item.
     private void Announce(UpdateStatus status)
     {
         _readyStatus = status.State == UpdateState.Ready ? status : null;
+        if (status is { State: UpdateState.Available, Version: { } available })
+            UpdateAvailable?.Invoke(available);
+
         if (status is { State: UpdateState.Ready, Version: { } version } && version != _announced)
         {
             _announced = version;

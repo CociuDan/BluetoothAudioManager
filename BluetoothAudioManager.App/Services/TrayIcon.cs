@@ -2,6 +2,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using BluetoothAudioManager.App.Interop;
 using BluetoothAudioManager.Shared.Extensions;
 
@@ -55,6 +57,10 @@ internal sealed class TrayIcon : IDisposable
 
     private static readonly Uri IconUri = new("pack://application:,,,/Assets/TrayIcon.ico");
 
+    // Bluetooth's own blue, for the symbol while headphones are connected, and the speaker's gray, as in TrayIcon.svg.
+    private static readonly Color ConnectedBlue = Color.FromRgb(0x00, 0x82, 0xFC);
+    private static readonly Color SpeakerGray = Color.FromRgb(0x8A, 0x8A, 0x8A);
+
     private readonly Action _onClick;
     private readonly Action _onExit;
     private readonly Action _onUpdate;
@@ -65,11 +71,13 @@ internal sealed class TrayIcon : IDisposable
 
     // Explorer sends this to every top-level window when it starts again, and its new taskbar has no icons yet.
     private readonly int _taskbarCreated = (int)RegisterWindowMessage("TaskbarCreated");
-    private string? _updateVersion;
+    private string? _updateText;
+    private IntPtr _blueIcon;
+    private bool _blue;
 
     /// <param name="onClick">Runs when the icon is left-clicked.</param>
     /// <param name="onExit">Runs when Exit is clicked.</param>
-    /// <param name="onUpdate">Runs when the update item is clicked, once an update is ready.</param>
+    /// <param name="onUpdate">Runs when the update item is clicked, once an update is found or ready.</param>
     /// <param name="onCheck">Runs when Check for updates is clicked.</param>
     /// <param name="version">The installed version, shown in the menu with Check for updates, or null to leave both out.</param>
     public TrayIcon(Action onClick, Action onExit, Action onUpdate, Action onCheck, string? version)
@@ -94,16 +102,37 @@ internal sealed class TrayIcon : IDisposable
     public void ShowInformation(string title, string message) => Notify(title, message, NiifInfo);
 
     /// <summary>Adds the item that installs the downloaded update, at the top of the menu.</summary>
-    public void ShowUpdate(string version) => _updateVersion = version;
+    public void ShowUpdate(string version) => _updateText = $"Update to {version}";
+
+    /// <summary>Adds the item that gets a version found by a check and installs it, at the top of the menu.</summary>
+    public void ShowAvailable(string version) => _updateText = $"Install {version}";
 
     /// <summary>Removes the update item, once the update is dismissed.</summary>
-    public void HideUpdate() => _updateVersion = null;
+    public void HideUpdate() => _updateText = null;
+
+    /// <summary>Turns the Bluetooth symbol blue, for while headphones are connected, or back to white.</summary>
+    public void ShowBlue(bool blue)
+    {
+        if (blue == _blue)
+            return;
+
+        // Drawn the first time it's needed, and kept.
+        if (blue && _blueIcon == IntPtr.Zero)
+            _blueIcon = DrawIcon(ConnectedBlue);
+
+        _blue = blue;
+        var data = NewData(NifIcon);
+        data.Icon = CurrentIcon;
+        Shell_NotifyIcon(NimModify, ref data);
+    }
+
+    private IntPtr CurrentIcon => _blue && _blueIcon != IntPtr.Zero ? _blueIcon : _icon;
 
     private void Add()
     {
         var data = NewData(NifMessage | NifIcon | NifTip | NifShowTip);
         data.CallbackMessage = CallbackMessage;
-        data.Icon = _icon;
+        data.Icon = CurrentIcon;
         data.Tip = Tip;
         Shell_NotifyIcon(NimAdd, ref data);
 
@@ -158,9 +187,9 @@ internal sealed class TrayIcon : IDisposable
         var menu = CreatePopupMenu();
         try
         {
-            if (_updateVersion is not null)
+            if (_updateText is not null)
             {
-                AppendMenu(menu, MenuString, UpdateCommand, $"Update to {_updateVersion}");
+                AppendMenu(menu, MenuString, UpdateCommand, _updateText);
                 // Bold, as what most people opening the menu then want.
                 SetMenuDefaultItem(menu, UpdateCommand, 0);
                 AppendMenu(menu, MenuSeparator, 0, null);
@@ -243,6 +272,56 @@ internal sealed class TrayIcon : IDisposable
         return CreateIconFromResourceEx(file[offset..(offset + length)], (uint)length, true, IconFormatVersion, wanted, wanted, 0);
     }
 
+    // The tray icon from TrayIcon.svg's shapes, with the Bluetooth symbol in the given color, at the small icon size.
+    // The speaker has a gap cut around the symbol, so the symbol sits in front of it.
+    private static IntPtr DrawIcon(Color symbolColor)
+    {
+        var size = GetSystemMetrics(SmallIconWidth);
+
+        // In the .svg, the symbol is scaled to three quarters and moved left, its stroke and gap with it.
+        var symbol = Geometry.Parse("M6 7 L18 17 L12 22 V2 L18 7 L6 17");
+        var symbolPlace = new TransformGroup { Children = { new ScaleTransform(0.75, 0.75), new TranslateTransform(-2.4, 0.4) } };
+        var gap = symbol.GetWidenedPathGeometry(RoundPen(Brushes.Black, 5.6));
+        gap.Transform = symbolPlace;
+
+        var cone = Geometry.Parse("M10.5,15.6 H13.2 L16.8,12.6 V22.6 L13.2,19.6 H10.5 Z");
+        var speaker = new GeometryGroup { FillRule = FillRule.Nonzero };
+        speaker.Children.Add(cone);
+        speaker.Children.Add(cone.GetWidenedPathGeometry(RoundPen(Brushes.Black, 0.8)));
+        speaker.Children.Add(Geometry.Parse("M18.8,15.4 A3.4,3.4 0 0 1 18.8,19.8").GetWidenedPathGeometry(RoundPen(Brushes.Black, 1.5)));
+        speaker.Children.Add(Geometry.Parse("M21,13.2 A6.2,6.2 0 0 1 21,22").GetWidenedPathGeometry(RoundPen(Brushes.Black, 1.5)));
+        var cutSpeaker = Geometry.Combine(speaker, gap, GeometryCombineMode.Exclude, null);
+
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.PushTransform(new ScaleTransform(size / 24.0, size / 24.0));
+            context.DrawGeometry(new SolidColorBrush(SpeakerGray), null, cutSpeaker);
+            context.PushTransform(symbolPlace);
+            context.DrawGeometry(null, RoundPen(new SolidColorBrush(symbolColor), 2.6), symbol);
+            context.Pop();
+            context.Pop();
+        }
+
+        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+
+        // Windows takes a PNG as an icon image, the same way the .ico's own images can be stored.
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        var bytes = png.ToArray();
+        return CreateIconFromResourceEx(bytes, (uint)bytes.Length, true, IconFormatVersion, size, size, 0);
+    }
+
+    private static Pen RoundPen(Brush brush, double thickness) => new(brush, thickness)
+    {
+        StartLineCap = PenLineCap.Round,
+        EndLineCap = PenLineCap.Round,
+        LineJoin = PenLineJoin.Round,
+    };
+
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool Shell_NotifyIcon(uint message, ref NotifyIconData data);
@@ -294,5 +373,7 @@ internal sealed class TrayIcon : IDisposable
         _window.RemoveHook(WndProc);
         _window.Dispose();
         DestroyIcon(_icon);
+        if (_blueIcon != IntPtr.Zero)
+            DestroyIcon(_blueIcon);
     }
 }

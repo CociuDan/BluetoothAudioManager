@@ -5,6 +5,9 @@ public enum UpdateState
     /// <summary>The installed version is the latest, or the newer one was dismissed.</summary>
     None,
 
+    /// <summary>A newer version is on GitHub, found by a check that only looked. Nothing is downloaded yet.</summary>
+    Available,
+
     /// <summary>A newer version is downloaded, checked and unpacked, ready to install.</summary>
     Ready,
 

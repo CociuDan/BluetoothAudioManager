@@ -74,6 +74,7 @@ public partial class MainWindow : Window
     private double _allDevicesHeight;
     private DateTimeOffset _lastHiddenByClickAway;
     private bool _closeAllowed;
+    private bool? _trayIconBlue;
     private string? _airPodsName;
     private string? _readyUpdateVersion;
     private AirPodsFamily? _airPodsFamily;
@@ -100,6 +101,12 @@ public partial class MainWindow : Window
 
     /// <summary>Raised with the version when the update bar's X dismisses it.</summary>
     public event Action<string>? UpdateDismissed;
+
+    /// <summary>
+    /// Raised with whether the tray icon's Bluetooth symbol should be blue, when that changes: with Blue icon when
+    /// connected on, while any headphones are connected.
+    /// </summary>
+    public event Action<bool>? TrayIconBlueChanged;
 
     /// <summary>Whether ear detection paused media that it will resume when the pods go back in.</summary>
     public bool HasPausedMedia => _pausedApps.Count > 0;
@@ -146,8 +153,8 @@ public partial class MainWindow : Window
         AirPodsHeader.SettingsClicked += ToggleSettings;
         AppSettingsView.ThemeChanged += () => _otherRows.ForEach(row => row.ShowCurrentPicture());
         AppSettingsView.RememberPositionChanged += OnRememberPositionChanged;
+        AppSettingsView.BlueIconChanged += UpdateTrayIcon;
         AppSettingsView.UpdateClicked += () => UpdateClicked?.Invoke();
-        AppSettingsView.UpdateFoundByCheck += ShowUpdateReady;
         // While a device is dragged, the area holding the devices has the mouse, so these follow it to the drop.
         AirPodsHeader.DragStarted += () => StartDrag(AirPodsSection);
         DevicesArea.MouseMove += (_, e) => MoveDrag(e.GetPosition(DevicesPanel));
@@ -275,7 +282,7 @@ public partial class MainWindow : Window
     public void ShowUpdateReady(string version)
     {
         _readyUpdateVersion = version;
-        AppSettingsView.ShowUpdateReady();
+        AppSettingsView.ShowUpdateReady(version);
         UpdateText.Text = $"Version {version} is ready";
         UpdateBar.Visibility = Visibility.Visible;
 
@@ -330,6 +337,7 @@ public partial class MainWindow : Window
             _usbAdapterRows.Remove(row);
             row.Dispose();
         }
+        UpdateTrayIcon();
 
         var added = others.Where(device => _otherRows.All(row => row.DeviceName != device.Name)).ToList();
         foreach (var device in added)
@@ -350,6 +358,7 @@ public partial class MainWindow : Window
 
             row.LowBatteryAlert += (title, message) => LowBatteryAlert?.Invoke(title, message);
             row.DragStarted += () => StartDrag(row);
+            row.ConnectionChanged += UpdateTrayIcon;
             _otherRows.Add(row);
             DevicesPanel.Children.Add(row);
         }
@@ -1061,6 +1070,18 @@ public partial class MainWindow : Window
         AirPodsVolume.Refresh();
         Refresh();
         UpdateScanning();
+        UpdateTrayIcon();
+    }
+
+    private void UpdateTrayIcon()
+    {
+        var anyConnected = AirPodsHeader.State == DeviceConnectionState.Connected || _otherRows.Any(row => row.IsConnected);
+        var blue = _settings.BlueIconWhenConnected && anyConnected;
+        if (blue == _trayIconBlue)
+            return;
+
+        _trayIconBlue = blue;
+        TrayIconBlueChanged?.Invoke(blue);
     }
 
     private void StartScanning()

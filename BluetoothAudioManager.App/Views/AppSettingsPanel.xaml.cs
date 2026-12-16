@@ -14,7 +14,14 @@ namespace BluetoothAudioManager.App.Views;
 /// </summary>
 public partial class AppSettingsPanel : UserControl
 {
+    // The Updates row's button, through its steps: it checks, then offers Install, which prepares and installs.
+    private const string CheckNowText = "Check now";
     private const string CheckingText = "Checking…";
+    private const string InstallText = "Install";
+    private const string PreparingText = "Preparing for install…";
+    private const string InstallingText = "Installing…";
+    private const string ButtonStyle = "FlatButtonStyle";
+    private const string AccentButtonStyle = "AccentFlatButtonStyle";
 
     // The Theme dropdown's items, in the order the XAML lists them.
     private const int DarkIndex = 0;
@@ -24,8 +31,13 @@ public partial class AppSettingsPanel : UserControl
 
     private AppSettings? _settings;
     private bool _showing;
-    private bool _checking;
+
+    // The newer version found or ready, which Install gets, whether it's already prepared, and while the button is
+    // greyed out on a step.
+    private string? _offeredVersion;
     private bool _updateReady;
+    private bool _working;
+    private string? _updateProblem;
 
     public AppSettingsPanel()
     {
@@ -41,11 +53,11 @@ public partial class AppSettingsPanel : UserControl
     /// <summary>Raised with the new setting after Remember app position is turned on or off.</summary>
     public event Action<bool>? RememberPositionChanged;
 
-    /// <summary>Raised when the ready update is chosen for installation.</summary>
-    public event Action? UpdateClicked;
+    /// <summary>Raised after Blue icon when connected is turned on or off.</summary>
+    public event Action? BlueIconChanged;
 
-    /// <summary>Raised when Check now finds a ready update.</summary>
-    public event Action<string>? UpdateFoundByCheck;
+    /// <summary>Raised when Install has the new version ready, to install it.</summary>
+    public event Action? UpdateClicked;
 
     /// <summary>Shows the current settings. Start with the System is read again, as the tray menu and Task Manager can change it too.</summary>
     public void Show(AppSettings settings)
@@ -53,107 +65,161 @@ public partial class AppSettingsPanel : UserControl
         _settings = settings;
         _showing = true;
         ThemeBox.SelectedIndex = settings.UseLightTheme ? LightIndex : DarkIndex;
+        BlueIconToggle.IsChecked = settings.BlueIconWhenConnected;
         StartupToggle.IsChecked = StartupRegistration.IsEnabled;
         RememberPositionToggle.IsChecked = settings.RememberPosition;
         TransparencySlider.Value = WindowBackdrop.ClampTransparency(settings.Transparency);
         _showing = false;
         UpdateText();
         ShowAutomaticUpdatesAsync().Forget();
+
+        // A step left greyed out, such as Installing… when the install had to wait, starts again from what the updater
+        // says now.
+        _working = false;
+        _updateProblem = null;
         ShowUpdates();
-        FollowWorkInProgressAsync().Forget();
+        ShowUpdaterStatusAsync().Forget();
     }
 
-    private void ShowUpdates()
+    /// <summary>Offers Install for a version the updater has ready, which then installs without preparing first.</summary>
+    public void ShowUpdateReady(string version)
     {
-        VersionText.Text = $"Version {Updater?.CurrentVersion}";
-        UpdatesRow.Visibility = Updater?.IsInstalled == true && !_updateReady
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-    }
-
-    /// <summary>Changes the update action to installation once the updater has a ready version.</summary>
-    public void ShowUpdateReady()
-    {
+        _offeredVersion = version;
         _updateReady = true;
-        CheckNowButton.Content = "Update now";
         ShowUpdates();
     }
 
     /// <summary>Changes the update action back to checking, once the ready version is dismissed.</summary>
     public void ShowUpdateDismissed()
     {
+        _offeredVersion = null;
         _updateReady = false;
-        if (!_checking)
-            CheckNowButton.Content = "Check now";
-
         ShowUpdates();
     }
 
-    private void CheckNowButton_Click(object sender, RoutedEventArgs e) => CheckNowAsync().Forget();
-
-    private async Task CheckNowAsync()
+    private void ShowUpdates()
     {
-        if (Updater is null || _checking)
+        UpdatesRow.Visibility = Updater?.IsInstalled == true ? Visibility.Visible : Visibility.Collapsed;
+        VersionText.Text = _updateProblem
+            ?? (_offeredVersion is { } version ? $"Version {version} is available" : $"Version {Updater?.CurrentVersion}");
+
+        // While a step runs, the button shows it.
+        if (_working)
             return;
 
-        if (_updateReady)
-        {
-            UpdateClicked?.Invoke();
-            return;
-        }
-
-        _checking = true;
-        CheckNowButton.IsEnabled = false;
-        CheckNowButton.Content = CheckingText;
-
-        // The check answers once a new version is prepared for install, so meanwhile the button says how far it got.
-        var check = Updater.CheckNowAsync();
-        while (await Task.WhenAny(check, Task.Delay(StageCheckEvery)) != check)
-            ShowStage(await Updater.StatusNowAsync());
-
-        FinishWorking(await check, foundByCheck: true);
+        var offered = _offeredVersion is not null;
+        CheckNowButton.Content = offered ? InstallText : CheckNowText;
+        CheckNowButton.Style = (Style)FindResource(offered ? AccentButtonStyle : ButtonStyle);
+        CheckNowButton.IsEnabled = true;
     }
 
-    // A version the updater started preparing by itself shows the same way, until it's ready.
-    private async Task FollowWorkInProgressAsync()
+    private void ShowWorking(string step)
     {
-        if (Updater is null || _checking || _updateReady)
+        _working = true;
+        CheckNowButton.Content = step;
+        CheckNowButton.Style = (Style)FindResource(ButtonStyle);
+        CheckNowButton.IsEnabled = false;
+    }
+
+    private void CheckNowButton_Click(object sender, RoutedEventArgs e) =>
+        (_offeredVersion is null ? CheckNowAsync() : InstallAsync()).Forget();
+
+    // Only looks on GitHub. A newer version is then offered with Install, and nothing is downloaded until it's clicked.
+    private async Task CheckNowAsync()
+    {
+        if (Updater is null || _working)
+            return;
+
+        _updateProblem = null;
+        ShowWorking(CheckingText);
+        var status = await Updater.FindAsync();
+        _working = false;
+
+        // Found while the updater was already getting it ready by itself, which is followed until it's ready.
+        if (status.State == UpdateState.Preparing)
+            ShowUpdaterStatusAsync().Forget();
+        else
+            ShowStatus(status);
+    }
+
+    // Gets the new version ready, if the updater hasn't already by itself, then has the app install it.
+    private async Task InstallAsync()
+    {
+        if (Updater is null || _working || _offeredVersion is not { } version)
+            return;
+
+        _updateProblem = null;
+        if (!_updateReady)
+        {
+            ShowWorking(PreparingText);
+            var status = await Updater.PrepareAsync();
+            _working = false;
+            if (status is not { State: UpdateState.Ready, Version: { } readyVersion })
+            {
+                _updateProblem = $"Couldn't get version {version} ready";
+                ShowUpdates();
+                return;
+            }
+
+            _offeredVersion = readyVersion;
+            _updateReady = true;
+        }
+
+        // The app closes once the updater takes it, so this stays until then. Opening settings again shows the button
+        // as it is now, if the install had to wait.
+        ShowWorking(InstallingText);
+        UpdateClicked?.Invoke();
+    }
+
+    // What the updater has now, such as a version found from the tray menu, or one it's preparing by itself, which shows
+    // as Preparing for install… until it's ready.
+    private async Task ShowUpdaterStatusAsync()
+    {
+        if (Updater is null || !Updater.IsInstalled || _working)
             return;
 
         var status = await Updater.StatusNowAsync();
-        if (status.State != UpdateState.Preparing)
-            return;
-
-        _checking = true;
-        CheckNowButton.IsEnabled = false;
-        while (status.State == UpdateState.Preparing)
+        if (status.State == UpdateState.Preparing)
         {
-            ShowStage(status);
-            await Task.Delay(StageCheckEvery);
-            status = await Updater.StatusNowAsync();
+            ShowWorking(PreparingText);
+            while (status.State == UpdateState.Preparing)
+            {
+                await Task.Delay(StageCheckEvery);
+                status = await Updater.StatusNowAsync();
+            }
+
+            _working = false;
         }
 
-        // Announced by the app's regular look at the updater, as it found it by itself.
-        FinishWorking(status, foundByCheck: false);
+        // A failed answer here only means the updater couldn't be asked, which isn't worth a message.
+        if (status.State != UpdateState.Failed)
+            ShowStatus(status);
+        else
+            ShowUpdates();
     }
 
-    private void ShowStage(UpdateStatus status)
+    private void ShowStatus(UpdateStatus status)
     {
-        CheckNowButton.Content = status.State == UpdateState.Preparing ? "Preparing for install…" : CheckingText;
-    }
-
-    private void FinishWorking(UpdateStatus status, bool foundByCheck)
-    {
-        if (status is { State: UpdateState.Ready, Version: { } version })
+        switch (status)
         {
-            ShowUpdateReady();
-            if (foundByCheck)
-                UpdateFoundByCheck?.Invoke(version);
+            case { State: UpdateState.Ready, Version: { } version }:
+                _offeredVersion = version;
+                _updateReady = true;
+                break;
+            case { State: UpdateState.Available or UpdateState.Preparing, Version: { } version }:
+                _offeredVersion = version;
+                _updateReady = false;
+                break;
+            case { State: UpdateState.Failed }:
+                _updateProblem = "Couldn't check for updates";
+                break;
+            default:
+                _offeredVersion = null;
+                _updateReady = false;
+                break;
         }
 
-        CheckNowButton.Content = _updateReady ? "Update now" : "Check now";
-        CheckNowButton.IsEnabled = true;
-        _checking = false;
+        ShowUpdates();
     }
 
     // Asked of the updater each time, as someone else on the PC may have changed it. Hidden if it can't be asked.
@@ -207,6 +273,17 @@ public partial class AppSettingsPanel : UserControl
         UpdateText();
     }
 
+    private void BlueIconToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settings is null)
+            return;
+
+        _settings.BlueIconWhenConnected = BlueIconToggle.IsChecked == true;
+        _settings.Save();
+        UpdateText();
+        BlueIconChanged?.Invoke();
+    }
+
     private void RememberPositionToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_settings is null)
@@ -238,6 +315,7 @@ public partial class AppSettingsPanel : UserControl
 
     private void UpdateText()
     {
+        BlueIconText.Text = BlueIconToggle.IsChecked == true ? "On" : "Off";
         StartupText.Text = StartupToggle.IsChecked == true ? "On" : "Off";
         RememberPositionText.Text = RememberPositionToggle.IsChecked == true ? "On" : "Off";
         AutomaticUpdatesText.Text = AutomaticUpdatesToggle.IsChecked == true ? "On" : "Off";

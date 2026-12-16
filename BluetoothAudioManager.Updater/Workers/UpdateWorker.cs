@@ -70,6 +70,12 @@ public sealed class UpdateWorker : BackgroundService
             case [UpdaterPipe.CheckCommand]:
                 return UpdaterPipe.Format(await CheckAsync(askedByApp: true, stop));
 
+            case [UpdaterPipe.FindCommand]:
+                return UpdaterPipe.Format(await CheckAsync(askedByApp: true, stop, prepare: false));
+
+            case [UpdaterPipe.PrepareCommand]:
+                return UpdaterPipe.Format(await CheckAsync(askedByApp: true, stop));
+
             case [UpdaterPipe.DismissCommand, var version]:
                 return await DismissAsync(client, version, stop)
                     ? UpdaterPipe.OkReply
@@ -132,7 +138,11 @@ public sealed class UpdateWorker : BackgroundService
     /// Whether someone asked for this check, with Check now or the tray menu's Check for updates. Only then is a
     /// dismissed version downloaded and offered again.
     /// </param>
-    private async Task<UpdateStatus> CheckAsync(bool askedByApp, CancellationToken stop)
+    /// <param name="prepare">
+    /// Whether a newer version is downloaded and unpacked. Without, it's only noted as available, for the app to offer
+    /// Install, which asks again with it.
+    /// </param>
+    private async Task<UpdateStatus> CheckAsync(bool askedByApp, CancellationToken stop, bool prepare = true)
     {
         await _checkGate.WaitAsync(stop);
         try
@@ -159,6 +169,12 @@ public sealed class UpdateWorker : BackgroundService
             // Already downloaded and unpacked, there's nothing to do but keep offering it.
             if (_status is { State: UpdateState.Ready } ready && ready.Version == latest.Version && _ready is not null)
                 return _status;
+
+            if (!prepare)
+            {
+                _status = new UpdateStatus(UpdateState.Available, latest.Version);
+                return _status;
+            }
 
             // Asked meanwhile, the status says it's being prepared, which the app's settings show, until it's ready.
             _ready = null;
@@ -201,9 +217,14 @@ public sealed class UpdateWorker : BackgroundService
         {
             UpdaterLog.Write($"Couldn't check for updates: {exception.Message}");
 
-            // A version already downloaded can still be installed. One that didn't finish downloading isn't offered.
-            if (_status.State != UpdateState.Ready)
-                _status = new UpdateStatus(UpdateState.None);
+            // A version already downloaded can still be installed. One that didn't finish downloading goes back to being
+            // available, so Install can try again, and one only found stays so.
+            _status = _status switch
+            {
+                { State: UpdateState.Ready or UpdateState.Available } => _status,
+                { State: UpdateState.Preparing, Version: { } version } => new UpdateStatus(UpdateState.Available, version),
+                _ => new UpdateStatus(UpdateState.None),
+            };
 
             return _status.State == UpdateState.Ready ? _status : new UpdateStatus(UpdateState.Failed);
         }

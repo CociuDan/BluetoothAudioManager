@@ -53,4 +53,11 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- The same button in the accent color, for the step to take next, such as Install. -->
+    <Style x:Key="AccentFlatButtonStyle" TargetType="Button" BasedOn="{StaticResource FlatButtonStyle}">
+        <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
 </ResourceDictionary>

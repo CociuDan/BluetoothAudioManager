@@ -57,6 +57,9 @@ public sealed class AppSettings
     /// <summary>Whether the app uses its light theme. Dark is the default.</summary>
     public bool UseLightTheme { get; set; }
 
+    /// <summary>Whether the tray icon's Bluetooth symbol turns blue while any headphones are connected. Off by default.</summary>
+    public bool BlueIconWhenConnected { get; set; }
+
     /// <summary>
     /// The partner key Jabra gives registered developers, which its kit needs to read Jabra headsets' battery levels.
     /// It's added to the settings file by hand, so it never ends up in the code.
