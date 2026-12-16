@@ -21,7 +21,15 @@ namespace BluetoothAudioManager.App.Views;
 
 public partial class MainWindow : Window
 {
-    private static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(5);
+    // While the window is hidden, how often the AirPods batteries are checked, for low battery alerts, and how long each
+    // check listens for them. Broadcasts arrive many times a second, and handling all of them is most
+    // of what the app does, so it only listens all the time while the window is open or ear detection needs it.
+    private static readonly TimeSpan HiddenCheckEvery = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan HiddenScanLength = TimeSpan.FromSeconds(15);
+
+    // Pairing a device or plugging in an adapter raises several events in a row, and Windows may still be adding the
+    // device's details during them, so the list is read once they've settled.
+    private static readonly TimeSpan DeviceChangeWait = TimeSpan.FromSeconds(1);
 
     // Clicking the tray icon first takes focus from the window, hiding it, so this stops that click reopening it.
     private static readonly TimeSpan ClickAwayGrace = TimeSpan.FromMilliseconds(500);
@@ -52,11 +60,13 @@ public partial class MainWindow : Window
     private readonly SemaphoreSlim _earActionGate = new(1, 1);
     private (bool Left, bool Right)? _lastInEar;
     private IReadOnlyList<string> _pausedApps = [];
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private string? _scanError;
-    private DateTimeOffset _lastScanAttempt;
-    private DateTimeOffset _lastDeviceCheck;
+    private readonly DispatcherTimer _hiddenCheckTimer = new() { Interval = HiddenCheckEvery };
+    private readonly DispatcherTimer _scanStopTimer = new() { Interval = HiddenScanLength };
+    private readonly DispatcherTimer _deviceChangeTimer = new() { Interval = DeviceChangeWait };
+    private PairedDeviceWatcher? _pairedWatcher;
+    private bool _scanning;
     private bool _refreshingDevices;
+    private bool _refreshAgain;
     private bool _devicesShownOnce;
     private bool _hasAirPods;
     private bool _placed;
@@ -78,6 +88,9 @@ public partial class MainWindow : Window
 
     private bool CanShowBattery =>
         AirPodsHeader.State is not (null or DeviceConnectionState.Disconnected);
+
+    private bool NeedsScanning =>
+        IsVisible || (_settings.EarDetectionEnabled && AirPodsHeader.State == DeviceConnectionState.Connected);
 
     /// <summary>Raised with the title and message to show when a battery runs low.</summary>
     public event Action<string, string>? LowBatteryAlert;
@@ -113,9 +126,15 @@ public partial class MainWindow : Window
         WindowBackdrop.Follow(this, Surface);
 
         _monitor.StatusReceived += status => Dispatcher.BeginInvoke(() => OnStatusReceived(status));
-        _monitor.ScanFailed += error => Dispatcher.BeginInvoke(() => OnScanFailed($"Bluetooth scanning stopped: {error}. Retrying."));
+        _monitor.ScanFailed += error => Dispatcher.BeginInvoke(() => OnScanFailed($"Bluetooth scanning stopped: {error}. Reopen this window to try again."));
         AirPodsHeader.StateChanged += OnAirPodsStateChanged;
-        _timer.Tick += (_, _) => OnTick();
+        _hiddenCheckTimer.Tick += (_, _) => CheckWhileHidden();
+        _scanStopTimer.Tick += (_, _) => OnHiddenScanEnded();
+        _deviceChangeTimer.Tick += (_, _) =>
+        {
+            _deviceChangeTimer.Stop();
+            RefreshDevicesAsync().Forget();
+        };
 
         // Sized again once the theme has styled everything, because sizes measured before that can be too small.
         Loaded += (_, _) =>
@@ -144,10 +163,18 @@ public partial class MainWindow : Window
                 _otherRows.ForEach(row => row.ShowSettings(false));
                 ShowAppSettings(false);
                 ShowListEditor(false);
+                _hiddenCheckTimer.Start();
+                UpdateScanning();
                 _memoryTrimmer.Schedule();
             }
             else
+            {
                 _memoryTrimmer.Cancel();
+                _hiddenCheckTimer.Stop();
+                UpdateScanning();
+                RefreshDevicesAsync().Forget();
+                Refresh();
+            }
         };
         ShowEarDetectionSetting();
         AirPodsLowBattery.Show(_settings.LowBatteryEnabled, _settings.LowBatteryLevel);
@@ -164,7 +191,8 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
-            _timer.Stop();
+            _hiddenCheckTimer.Stop();
+            _scanStopTimer.Stop();
             _earDetectionTimer.Stop();
             _memoryTrimmer.Cancel();
             AirPodsHeader.Stop();
@@ -173,6 +201,8 @@ public partial class MainWindow : Window
             _airPodsConnection.Dispose();
             _otherRows.ForEach(row => row.Dispose());
             _outputWatcher?.Dispose();
+            _deviceChangeTimer.Stop();
+            _pairedWatcher?.Dispose();
             _jabra.Dispose();
         };
     }
@@ -180,19 +210,25 @@ public partial class MainWindow : Window
     /// <summary>Starts following the devices, whether or not the window is showing.</summary>
     public void StartMonitoring()
     {
+        // Starting in the tray, the first scan is one of the checks made while hidden, and what starting up loaded beyond
+        // what the app needs afterwards is given back. The timers start first, so the AirPods state arriving doesn't stop
+        // that scan straight away.
+        if (!IsVisible)
+        {
+            _hiddenCheckTimer.Start();
+            _scanStopTimer.Start();
+            _memoryTrimmer.Schedule();
+        }
+
         StartScanning();
         AirPodsHeader.Follow(_airPodsConnection);
         AirPodsVolume.Follow(new DeviceVolume(_airPodsConnection.Matches), PairedAudioDevices.AirPodsName, _settings, AirPodsOrderKey);
         RefreshDevicesAsync().Forget();
         WatchOutput();
+        WatchPairings();
         StartJabraAsync().Forget();
-        _timer.Start();
         _earDetectionTimer.Tick += (_, _) => RunEarDetectionAsync().Forget();
         _earDetectionTimer.Start();
-
-        // Starting up loads far more than the app needs afterwards, so it's given back if the app starts in the tray.
-        if (!IsVisible)
-            _memoryTrimmer.Schedule();
     }
 
     /// <summary>Shows the window, or hides it if it's showing.</summary>
@@ -249,11 +285,14 @@ public partial class MainWindow : Window
 
     private async Task RefreshDevicesAsync()
     {
+        // A change during a read may have come too late for it, so the list is read once more afterwards.
         if (_refreshingDevices)
+        {
+            _refreshAgain = true;
             return;
+        }
 
         _refreshingDevices = true;
-        _lastDeviceCheck = DateTimeOffset.Now;
 
         try
         {
@@ -261,11 +300,17 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            // The list stays as it is until the next check.
+            // The list stays as it is until the next change or the window opens.
         }
         finally
         {
             _refreshingDevices = false;
+        }
+
+        if (_refreshAgain)
+        {
+            _refreshAgain = false;
+            RefreshDevicesAsync().Forget();
         }
     }
 
@@ -709,6 +754,7 @@ public partial class MainWindow : Window
         _earDetector.Reset();
         _pausedApps = [];
         ShowEarDetectionSetting();
+        UpdateScanning();
     }
 
     private void ShowEarDetectionSetting()
@@ -934,6 +980,26 @@ public partial class MainWindow : Window
         }
     }
 
+    private void WatchPairings()
+    {
+        try
+        {
+            _pairedWatcher = new PairedDeviceWatcher();
+            _pairedWatcher.Changed += () => Dispatcher.BeginInvoke(() => OnDevicesMayHaveChanged());
+        }
+        catch (Exception)
+        {
+            // The list is still read again each time the window opens.
+        }
+    }
+
+    // Waits for the events to settle, starting the wait again with each one.
+    private void OnDevicesMayHaveChanged()
+    {
+        _deviceChangeTimer.Stop();
+        _deviceChangeTimer.Start();
+    }
+
     private void WatchOutput()
     {
         try
@@ -944,6 +1010,7 @@ public partial class MainWindow : Window
                 AirPodsHeader.RefreshOutputStateAsync().Forget();
                 AirPodsVolume.Refresh();
                 _otherRows.ForEach(row => row.RefreshOutputState());
+                OnDevicesMayHaveChanged();
             });
         }
         catch (Exception)
@@ -993,21 +1060,58 @@ public partial class MainWindow : Window
 
         AirPodsVolume.Refresh();
         Refresh();
+        UpdateScanning();
     }
 
     private void StartScanning()
     {
-        _lastScanAttempt = DateTimeOffset.Now;
         SetScanError(null);
 
         try
         {
             _monitor.Start();
+            _scanning = true;
         }
         catch (Exception ex)
         {
             OnScanFailed($"Couldn't start Bluetooth scanning: {ex.Message}");
         }
+    }
+
+    private void StopScanning()
+    {
+        _monitor.Stop();
+        _scanning = false;
+    }
+
+    // Listens all the time while the window shows the batteries or ear detection needs every change, and otherwise only
+    // during the checks made while hidden. A check under way is left to end by itself.
+    private void UpdateScanning()
+    {
+        if (NeedsScanning)
+        {
+            _scanStopTimer.Stop();
+            if (!_scanning)
+                StartScanning();
+        }
+        else if (_scanning && !_scanStopTimer.IsEnabled)
+            StopScanning();
+    }
+
+    private void CheckWhileHidden()
+    {
+        if (_scanning)
+            return;
+
+        StartScanning();
+        _scanStopTimer.Start();
+    }
+
+    private void OnHiddenScanEnded()
+    {
+        _scanStopTimer.Stop();
+        if (!NeedsScanning)
+            StopScanning();
     }
 
     private void OnStatusReceived(AirPodsStatus status)
@@ -1020,27 +1124,18 @@ public partial class MainWindow : Window
             ApplyLowBatteryAlerts(status);
         }
 
-        Refresh();
+        // Nobody sees the batteries while the window is hidden, and they're shown again as it opens.
+        if (IsVisible)
+            Refresh();
     }
 
-    private void OnScanFailed(string message) => SetScanError(message);
-
-    private void SetScanError(string? message)
+    private void OnScanFailed(string message)
     {
-        _scanError = message;
-        AirPodsHeader.Notice = message;
+        _scanning = false;
+        SetScanError(message);
     }
 
-    private void OnTick()
-    {
-        if (_scanError is not null && DateTimeOffset.Now - _lastScanAttempt >= RetryEvery)
-            StartScanning();
-
-        if (DateTimeOffset.Now - _lastDeviceCheck >= RetryEvery)
-            RefreshDevicesAsync().Forget();
-
-        Refresh();
-    }
+    private void SetScanError(string? message) => AirPodsHeader.Notice = message;
 
     private void Refresh()
     {

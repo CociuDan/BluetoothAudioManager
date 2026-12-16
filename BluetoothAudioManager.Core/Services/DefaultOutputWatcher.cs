@@ -28,9 +28,18 @@ public sealed class DefaultOutputWatcher : IMMNotificationClient, IDisposable
         return Success;
     }
 
-    public int OnDeviceAdded(string id) => Success;
+    // Also a sound output appearing or going, such as a headset's USB adapter being plugged in for the first time.
+    public int OnDeviceAdded(string id)
+    {
+        Changed?.Invoke();
+        return Success;
+    }
 
-    public int OnDeviceRemoved(string id) => Success;
+    public int OnDeviceRemoved(string id)
+    {
+        Changed?.Invoke();
+        return Success;
+    }
 
     public int OnDefaultDeviceChanged(uint flow, uint role, string? id)
     {

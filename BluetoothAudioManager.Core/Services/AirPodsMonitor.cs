@@ -32,6 +32,9 @@ public sealed class AirPodsMonitor : IDisposable
         _watcher.Start();
     }
 
+    /// <summary>Stops scanning until <see cref="Start"/> is called again.</summary>
+    public void Stop() => StopWatcher();
+
     private void StopWatcher()
     {
         if (_watcher is null)
