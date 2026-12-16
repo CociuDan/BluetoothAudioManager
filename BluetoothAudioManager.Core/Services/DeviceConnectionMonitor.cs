@@ -98,6 +98,9 @@ public sealed class DeviceConnectionMonitor(Func<string, bool> nameMatches) : IA
         return await ConnectAsync(timeout);
     }
 
+    public Task<bool> HasOutputAsync() =>
+        Task.Run(() => BluetoothAudioEndpoint.HasOutput(Matches));
+
     public Task<bool> IsDefaultOutputAsync() =>
         Task.Run(() => BluetoothAudioEndpoint.IsDefaultOutput(Matches));
 

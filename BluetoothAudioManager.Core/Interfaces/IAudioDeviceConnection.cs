@@ -27,6 +27,9 @@ public interface IAudioDeviceConnection : IDisposable
 
     Task<DeviceActionResult> ReconnectAsync(TimeSpan timeout);
 
+    /// <summary>Whether Windows has the device's sound output ready, so it can be made the system output.</summary>
+    Task<bool> HasOutputAsync();
+
     Task<bool> IsDefaultOutputAsync();
 
     /// <returns>Whether Windows accepted the change.</returns>

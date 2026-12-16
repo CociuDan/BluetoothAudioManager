@@ -86,6 +86,13 @@ public sealed class BluetoothAudioEndpoint
     }
 
     /// <summary>
+    /// Whether a matching output is ready to play sound. A headset that's just connecting is connected over Bluetooth a
+    /// moment before Windows has its sound output ready, and until then it can't be made the system output.
+    /// </summary>
+    public static bool HasOutput(Func<string, bool> nameMatches) =>
+        FindPreferredOutputId(AudioDeviceEnumerator.Create(), nameMatches) is not null;
+
+    /// <summary>
     /// Makes a matching output the Windows default. Windows has no public API for this,
     /// so it uses the undocumented interface that audio switchers rely on, which an update could change.
     /// </summary>

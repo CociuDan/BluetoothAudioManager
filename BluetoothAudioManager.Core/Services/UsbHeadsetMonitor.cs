@@ -75,6 +75,9 @@ public sealed class UsbHeadsetMonitor(string adapterName, JabraHeadsets? jabra =
         return await ConnectAsync(timeout);
     }
 
+    public Task<bool> HasOutputAsync() =>
+        Task.Run(() => BluetoothAudioEndpoint.HasOutput(Matches));
+
     public Task<bool> IsDefaultOutputAsync() =>
         Task.Run(() => BluetoothAudioEndpoint.IsDefaultOutput(Matches));
 

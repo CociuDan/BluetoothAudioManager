@@ -16,18 +16,24 @@ public partial class DeviceHeader : UserControl
 {
     private static readonly TimeSpan ActionTimeout = TimeSpan.FromSeconds(15);
 
+    // How long a failure stays under the title before it clears by itself.
+    private static readonly TimeSpan FailureShownFor = TimeSpan.FromSeconds(6);
+
     private readonly DispatcherTimer _findTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer _failureTimer = new() { Interval = FailureShownFor };
     private IAudioDeviceConnection? _connection;
     private bool _findingDevices;
     private string? _busyMessage;
     private string? _failureMessage;
     private string? _notice;
     private bool _isDefaultOutput;
+    private bool _hasOutput;
 
     public DeviceHeader()
     {
         InitializeComponent();
         _findTimer.Tick += (_, _) => OnFindTimerTick();
+        _failureTimer.Tick += (_, _) => ShowFailure(null);
     }
 
     public event Action<DeviceConnectionState>? StateChanged;
@@ -76,7 +82,11 @@ public partial class DeviceHeader : UserControl
         _findTimer.Start();
     }
 
-    public void Stop() => _findTimer.Stop();
+    public void Stop()
+    {
+        _findTimer.Stop();
+        _failureTimer.Stop();
+    }
 
     /// <summary>Checks the connection now, rather than waiting for the next regular check.</summary>
     public void CheckNow()
@@ -92,10 +102,13 @@ public partial class DeviceHeader : UserControl
 
         try
         {
-            _isDefaultOutput = State == DeviceConnectionState.Connected && await _connection.IsDefaultOutputAsync();
+            var connected = State == DeviceConnectionState.Connected;
+            _hasOutput = connected && await _connection.HasOutputAsync();
+            _isDefaultOutput = _hasOutput && await _connection.IsDefaultOutputAsync();
         }
         catch (Exception)
         {
+            _hasOutput = false;
             _isDefaultOutput = false;
         }
 
@@ -131,7 +144,7 @@ public partial class DeviceHeader : UserControl
     private void OnStateChanged(DeviceConnectionState state)
     {
         if (state != State && _busyMessage is null)
-            _failureMessage = null;
+            ShowFailure(null);
 
         State = state;
         UpdateDisplay();
@@ -160,9 +173,19 @@ public partial class DeviceHeader : UserControl
             switched = false;
         }
 
-        _failureMessage = switched ? null : "Couldn't switch the system output";
-        UpdateDisplay();
+        ShowFailure(switched ? null : "Couldn't switch the system output");
         RefreshOutputStateAsync().Forget();
+    }
+
+    // A failure clears itself after a while, or sooner when something else replaces it.
+    private void ShowFailure(string? message)
+    {
+        _failureMessage = message;
+        _failureTimer.Stop();
+        if (message is not null)
+            _failureTimer.Start();
+
+        UpdateDisplay();
     }
 
     private void UpdateDisplay()
@@ -176,7 +199,8 @@ public partial class DeviceHeader : UserControl
         ReconnectButton.Visibility = canConnect ? Visibility.Visible : Visibility.Collapsed;
         OutputButton.Margin = new Thickness(0, 0, canConnect ? 8 : 0, 0);
 
-        OutputButton.IsEnabled = _busyMessage is null && connected;
+        // Only once Windows has the sound output ready, which comes a moment after the Bluetooth connection.
+        OutputButton.IsEnabled = _busyMessage is null && connected && _hasOutput;
         ShowOutputHighlight(_isDefaultOutput && connected);
         ConnectButton.Content = connected ? "Disconnect" : "Connect";
         ConnectButton.IsEnabled = _busyMessage is null && paired;
@@ -252,8 +276,7 @@ public partial class DeviceHeader : UserControl
     private async Task RunActionAsync(string busyMessage, string failureMessage, Func<TimeSpan, Task<DeviceActionResult>> action)
     {
         _busyMessage = busyMessage;
-        _failureMessage = null;
-        UpdateDisplay();
+        ShowFailure(null);
 
         DeviceActionResult result;
         try
@@ -266,12 +289,11 @@ public partial class DeviceHeader : UserControl
         }
 
         _busyMessage = null;
-        _failureMessage = result switch
+        ShowFailure(result switch
         {
             DeviceActionResult.Succeeded => null,
             DeviceActionResult.NoAudioOutput => $"{failureMessage}: pair the device in Windows again",
             _ => failureMessage,
-        };
-        UpdateDisplay();
+        });
     }
 }
