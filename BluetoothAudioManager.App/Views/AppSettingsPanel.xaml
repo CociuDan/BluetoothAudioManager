@@ -13,13 +13,14 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Theme" FontSize="14" />
-            <TextBlock x:Name="ThemeText" Grid.Column="1" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
-            <ToggleButton x:Name="ThemeToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
-                          VerticalAlignment="Center" Click="ThemeToggle_Click"
-                          AutomationProperties.Name="Light theme" />
+            <TextBlock Text="Theme" FontSize="14" VerticalAlignment="Center" />
+            <!-- The same width as Check now below it. The theme's own dropdown follows Dark and Light by itself. -->
+            <ComboBox x:Name="ThemeBox" Grid.Column="1" Width="96" FontSize="13" VerticalAlignment="Center"
+                      SelectionChanged="ThemeBox_SelectionChanged" AutomationProperties.Name="Theme">
+                <ComboBoxItem Content="Dark" />
+                <ComboBoxItem Content="Light" />
+            </ComboBox>
         </Grid>
 
         <Grid Margin="0,20,0,0">

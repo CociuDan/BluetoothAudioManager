@@ -16,6 +16,10 @@ public partial class AppSettingsPanel : UserControl
 {
     private const string CheckingText = "Checking…";
 
+    // The Theme dropdown's items, in the order the XAML lists them.
+    private const int DarkIndex = 0;
+    private const int LightIndex = 1;
+
     private static readonly TimeSpan StageCheckEvery = TimeSpan.FromMilliseconds(500);
 
     private AppSettings? _settings;
@@ -48,7 +52,7 @@ public partial class AppSettingsPanel : UserControl
     {
         _settings = settings;
         _showing = true;
-        ThemeToggle.IsChecked = settings.UseLightTheme;
+        ThemeBox.SelectedIndex = settings.UseLightTheme ? LightIndex : DarkIndex;
         StartupToggle.IsChecked = StartupRegistration.IsEnabled;
         RememberPositionToggle.IsChecked = settings.RememberPosition;
         TransparencySlider.Value = WindowBackdrop.ClampTransparency(settings.Transparency);
@@ -179,15 +183,14 @@ public partial class AppSettingsPanel : UserControl
         AutomaticUpdatesToggle.IsEnabled = true;
     }
 
-    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_settings is null)
+        if (_settings is null || _showing)
             return;
 
-        _settings.UseLightTheme = ThemeToggle.IsChecked == true;
+        _settings.UseLightTheme = ThemeBox.SelectedIndex == LightIndex;
         _settings.Save();
         WindowBackdrop.IsLight = _settings.UseLightTheme;
-        UpdateText();
         ThemeChanged?.Invoke();
     }
 
@@ -235,7 +238,6 @@ public partial class AppSettingsPanel : UserControl
 
     private void UpdateText()
     {
-        ThemeText.Text = ThemeToggle.IsChecked == true ? "Light" : "Dark";
         StartupText.Text = StartupToggle.IsChecked == true ? "On" : "Off";
         RememberPositionText.Text = RememberPositionToggle.IsChecked == true ? "On" : "Off";
         AutomaticUpdatesText.Text = AutomaticUpdatesToggle.IsChecked == true ? "On" : "Off";
