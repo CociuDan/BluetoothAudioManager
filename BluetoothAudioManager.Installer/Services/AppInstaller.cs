@@ -21,6 +21,19 @@ internal static class AppInstaller
     /// <summary>The installer's version, which is the package's, such as 0.0.3.</summary>
     public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
+    /// <summary>
+    /// Puts the uninstaller in the install folder: the copy of this installer the package carries, built without the
+    /// package so it's far smaller. A package without one, from before, leaves a copy of this installer instead.
+    /// </summary>
+    public static void PlaceUninstaller(ZipArchive archive, string installFolder)
+    {
+        var target = Path.Combine(installFolder, InstallLayout.UninstallerName);
+        if (archive.GetEntry(InstallLayout.UninstallerName) is { } entry)
+            entry.ExtractToFile(target, overwrite: true);
+        else
+            File.Copy(Environment.ProcessPath!, target, overwrite: true);
+    }
+
     /// <summary>The package carried inside the installer: the app and the updater, zipped.</summary>
     public static Stream OpenPackage() =>
         Assembly.GetExecutingAssembly().GetManifestResourceStream(PackageResource)
@@ -61,10 +74,8 @@ internal static class AppInstaller
                 share => progress.Report(0.05 + 0.6 * share));
             PackageArchive.ExtractFolder(archive, InstallLayout.UpdaterFolderName, InstallLayout.UpdaterFolder(installFolder),
                 share => progress.Report(0.65 + 0.2 * share));
+            PlaceUninstaller(archive, installFolder);
         }
-
-        // This installer, copied in, is the uninstaller.
-        File.Copy(Environment.ProcessPath!, Path.Combine(installFolder, InstallLayout.UninstallerName), overwrite: true);
 
         progress.Report(0.88);
         Register(installFolder);

@@ -77,6 +77,9 @@ public partial class MainWindow : Window
     private bool? _trayIconBlue;
     private string? _airPodsName;
     private string? _readyUpdateVersion;
+
+    // Set when a version became ready while Settings hid the bar, so the window makes room for it once they close.
+    private bool _updateBarNeedsRoom;
     private AirPodsFamily? _airPodsFamily;
     private UIElement? _draggedRow;
     private List<UIElement> _dragRows = [];
@@ -284,11 +287,16 @@ public partial class MainWindow : Window
         _readyUpdateVersion = version;
         AppSettingsView.ShowUpdateReady(version);
         UpdateText.Text = $"Version {version} is ready";
-        UpdateBar.Visibility = Visibility.Visible;
+        ShowUpdateBar();
 
-        if (IsVisible)
+        if (AppSettingsArea.Visibility == Visibility.Visible)
+            _updateBarNeedsRoom = true;
+        else if (IsVisible)
             SizeToDevices();
     }
+
+    /// <summary>Offers Restart again in Settings, after the app couldn't restart onto the ready version.</summary>
+    public void ShowRestartFailed() => AppSettingsView.ShowRestartFailed();
 
     private async Task RefreshDevicesAsync()
     {
@@ -855,7 +863,7 @@ public partial class MainWindow : Window
 
         _readyUpdateVersion = null;
         AppSettingsView.ShowUpdateDismissed();
-        UpdateBar.Visibility = Visibility.Collapsed;
+        ShowUpdateBar();
         if (IsVisible)
             SizeToDevices();
     }
@@ -927,7 +935,22 @@ public partial class MainWindow : Window
 
         AppSettingsArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         DevicesView.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+
+        // Hidden for settings without resizing, so the window is the same height when they close.
+        ShowUpdateBar();
+        if (!open && _updateBarNeedsRoom)
+        {
+            _updateBarNeedsRoom = false;
+            if (IsVisible)
+                SizeToDevices();
+        }
     }
+
+    // The bar shows on the device list only: in Settings, the Updates row offers the same.
+    private void ShowUpdateBar() =>
+        UpdateBar.Visibility = _readyUpdateVersion is not null && AppSettingsArea.Visibility != Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     // Where it was last dragged to, if that's remembered and its title bar is still on a screen, or else the
     // bottom-right corner above the taskbar. It may be taller than when it was saved, so its bottom is kept on screen.

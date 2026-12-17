@@ -18,8 +18,9 @@ public partial class AppSettingsPanel : UserControl
     private const string CheckNowText = "Check now";
     private const string CheckingText = "Checking…";
     private const string InstallText = "Install";
-    private const string PreparingText = "Preparing for install…";
     private const string InstallingText = "Installing…";
+    private const string RestartText = "Restart";
+    private const string RestartingText = "Restarting…";
     private const string ButtonStyle = "FlatButtonStyle";
     private const string AccentButtonStyle = "AccentFlatButtonStyle";
 
@@ -56,7 +57,7 @@ public partial class AppSettingsPanel : UserControl
     /// <summary>Raised after Blue icon when connected is turned on or off.</summary>
     public event Action? BlueIconChanged;
 
-    /// <summary>Raised when Install has the new version ready, to install it.</summary>
+    /// <summary>Raised when Restart is clicked, to switch to the ready version.</summary>
     public event Action? UpdateClicked;
 
     /// <summary>Shows the current settings. Start with the System is read again, as the tray menu and Task Manager can change it too.</summary>
@@ -81,7 +82,7 @@ public partial class AppSettingsPanel : UserControl
         ShowUpdaterStatusAsync().Forget();
     }
 
-    /// <summary>Offers Install for a version the updater has ready, which then installs without preparing first.</summary>
+    /// <summary>Offers Restart for a version the updater has ready, which switches to it without installing first.</summary>
     public void ShowUpdateReady(string version)
     {
         _offeredVersion = version;
@@ -97,18 +98,28 @@ public partial class AppSettingsPanel : UserControl
         ShowUpdates();
     }
 
+    /// <summary>Offers Restart again, after the app couldn't restart onto the ready version.</summary>
+    public void ShowRestartFailed()
+    {
+        _working = false;
+        _updateProblem = _offeredVersion is { } version ? $"Couldn't restart onto version {version}" : null;
+        ShowUpdates();
+    }
+
     private void ShowUpdates()
     {
         UpdatesRow.Visibility = Updater?.IsInstalled == true ? Visibility.Visible : Visibility.Collapsed;
         VersionText.Text = _updateProblem
-            ?? (_offeredVersion is { } version ? $"Version {version} is available" : $"Version {Updater?.CurrentVersion}");
+            ?? (_offeredVersion is { } version
+                ? $"Version {version} is {(_updateReady ? "ready" : "available")}"
+                : $"Version {Updater?.CurrentVersion}");
 
         // While a step runs, the button shows it.
         if (_working)
             return;
 
         var offered = _offeredVersion is not null;
-        CheckNowButton.Content = offered ? InstallText : CheckNowText;
+        CheckNowButton.Content = offered ? _updateReady ? RestartText : InstallText : CheckNowText;
         CheckNowButton.Style = (Style)FindResource(offered ? AccentButtonStyle : ButtonStyle);
         CheckNowButton.IsEnabled = true;
     }
@@ -121,8 +132,15 @@ public partial class AppSettingsPanel : UserControl
         CheckNowButton.IsEnabled = false;
     }
 
-    private void CheckNowButton_Click(object sender, RoutedEventArgs e) =>
-        (_offeredVersion is null ? CheckNowAsync() : InstallAsync()).Forget();
+    private void CheckNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_offeredVersion is null)
+            CheckNowAsync().Forget();
+        else if (_updateReady)
+            Restart();
+        else
+            InstallAsync().Forget();
+    }
 
     // Only looks on GitHub. A newer version is then offered with Install, and nothing is downloaded until it's clicked.
     private async Task CheckNowAsync()
@@ -142,37 +160,43 @@ public partial class AppSettingsPanel : UserControl
             ShowStatus(status);
     }
 
-    // Gets the new version ready, if the updater hasn't already by itself, then has the app install it.
+    // Downloads, checks and unpacks the new version beside the app. Restart then switches to it.
     private async Task InstallAsync()
     {
         if (Updater is null || _working || _offeredVersion is not { } version)
             return;
 
         _updateProblem = null;
-        if (!_updateReady)
+        ShowWorking(InstallingText);
+        var status = await Updater.PrepareAsync();
+        _working = false;
+        if (status is { State: UpdateState.Ready, Version: { } readyVersion })
         {
-            ShowWorking(PreparingText);
-            var status = await Updater.PrepareAsync();
-            _working = false;
-            if (status is not { State: UpdateState.Ready, Version: { } readyVersion })
-            {
-                _updateProblem = $"Couldn't get version {version} ready";
-                ShowUpdates();
-                return;
-            }
-
             _offeredVersion = readyVersion;
             _updateReady = true;
         }
+        else
+        {
+            _updateProblem = $"Couldn't get version {version} ready";
+        }
 
-        // The app closes once the updater takes it, so this stays until then. Opening settings again shows the button
-        // as it is now, if the install had to wait.
-        ShowWorking(InstallingText);
+        ShowUpdates();
+    }
+
+    // The app closes once the updater takes it, so this stays until then, unless the restart fails, which offers Restart
+    // again. Opening settings again shows the button as it is now, if the restart has to wait.
+    private void Restart()
+    {
+        if (_working || !_updateReady)
+            return;
+
+        _updateProblem = null;
+        ShowWorking(RestartingText);
         UpdateClicked?.Invoke();
     }
 
     // What the updater has now, such as a version found from the tray menu, or one it's preparing by itself, which shows
-    // as Preparing for install… until it's ready.
+    // as Installing… until it's ready.
     private async Task ShowUpdaterStatusAsync()
     {
         if (Updater is null || !Updater.IsInstalled || _working)
@@ -181,7 +205,7 @@ public partial class AppSettingsPanel : UserControl
         var status = await Updater.StatusNowAsync();
         if (status.State == UpdateState.Preparing)
         {
-            ShowWorking(PreparingText);
+            ShowWorking(InstallingText);
             while (status.State == UpdateState.Preparing)
             {
                 await Task.Delay(StageCheckEvery);

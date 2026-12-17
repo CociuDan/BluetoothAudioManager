@@ -187,6 +187,15 @@ public sealed class UpdateWorker : BackgroundService
             {
                 _status = new UpdateStatus(UpdateState.None);
                 _ready = null;
+
+                // With nothing newer than what's installed, the installer and app downloaded for the last update are of no
+                // more use. Deleting them can fail while that installer still finishes up, so a later check tries again.
+                if (latest is not null
+                    && !Versions.IsNewer(latest.Version, InstallLayout.InstalledVersion)
+                    && InstallLayout.InstallFolder is { } installFolder
+                    && Volatile.Read(ref _installing) == 0)
+                    DeleteIfThere(InstallLayout.UpdateFolder(installFolder));
+
                 return _status;
             }
 

@@ -26,4 +26,12 @@
     <Resource Include="Assets\**\*.png" />
   </ItemGroup>
 
+  <!--
+    Not precompiled when published: the Windows SDK's .NET part covers all of Windows' own APIs, and precompiling it
+    doubles it to over 50 MB, while the app only uses a few of them, which compile quickly as they're first used.
+  -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
 </Project>

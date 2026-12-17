@@ -84,3 +84,7 @@ A Windows tray app (C#, WPF, .NET 10) for Bluetooth headphones: battery levels, 
   - `C:\ProgramData\BluetoothAudioManager\updater.log`: every request the updater gets (but the regular status question), who sent it, its answer and how long it took, and why it refused to install.
   - `%LocalAppData%\BluetoothAudioManager\app.log`, then `app.old.log`: startup timing, who runs the app, and every question it asks the updater with the answer, or why there was none.
 - Log through `AppLog` in the app and `UpdaterLog` in the updater. Logging must never throw.
+- **Size on disk:**
+  - The updater is published trimmed, so it can't use reflection: JSON goes through a source-generated `JsonSerializerContext`, such as `UpdaterSettingsJson`. Check its publish for trim warnings (IL2xxx).
+  - `Uninstall.exe` is the installer published without `AppPackage`, carried in the package. A copy of the full installer would add 200 MB.
+  - Only English satellite resources ship (`SatelliteResourceLanguages` in `Directory.Build.props`), and `Microsoft.Windows.SDK.NET.dll` isn't precompiled.

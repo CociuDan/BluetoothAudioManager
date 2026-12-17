@@ -181,6 +181,7 @@ public partial class App : Application
         {
             AppLog.Write("The new version couldn't be got ready, so it wasn't installed.");
             _installing = false;
+            _window.ShowRestartFailed();
             _trayIcon?.ShowInformation("Couldn't update", "The new version couldn't be downloaded. Check your internet connection and try again later.");
             return;
         }
@@ -194,6 +195,7 @@ public partial class App : Application
         }
 
         _installing = false;
+        _window.ShowRestartFailed();
         if (outcome == InstallOutcome.NoAnswer)
         {
             AppLog.Write("The updater didn't answer the install request, so the app stays open.");

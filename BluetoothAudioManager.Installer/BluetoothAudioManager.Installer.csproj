@@ -2,7 +2,7 @@
 
   <!--
     The single installer people download. It installs the app and the updater service, by default in Program Files,
-    and a copy of it in the install folder is the uninstaller. Published as one self-contained file, so it needs nothing installed.
+    and a build of it without the app package, in the install folder, is the uninstaller. Published as one self-contained file, so it needs nothing installed.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

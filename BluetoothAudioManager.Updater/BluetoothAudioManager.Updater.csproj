@@ -12,6 +12,10 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <AssemblyTitle>Bluetooth Audio Manager Updater</AssemblyTitle>
+    <!-- Published trimmed: only the parts of .NET it uses are kept, which makes it a fraction of the size. Its JSON is read
+         with generated code, and the host's settings are bound with generated code, as trimming breaks reflection. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
   </PropertyGroup>
 
   <ItemGroup>

@@ -42,7 +42,9 @@ public partial class App : Application
             return;
         }
 
-        if (!e.Args.Contains(UninstallArgument))
+        // The installed uninstaller carries nothing to install, so opened without --uninstall it uninstalls too.
+        var isUninstaller = !AppInstaller.HasPackage && IsInInstallFolder();
+        if (!e.Args.Contains(UninstallArgument) && !isUninstaller)
         {
             new MainWindow().Show();
             return;

@@ -18,5 +18,8 @@
     <!-- Everything ships for 64-bit Windows only. Named for every project, so each lock file covers it: publishing the
          app for it restores the projects it uses for it too. -->
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- The app is in English only, so the translations of .NET's and the packages' own messages, a folder per language,
+         aren't shipped. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

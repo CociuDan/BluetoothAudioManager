@@ -82,7 +82,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet publish BluetoothAudioManager.Updater --configuration Release --output package/updater -p:Version=$env:VERSION -p:PublishReadyToRun=true
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Compress-Archive -Path package/app, package/updater -DestinationPath package/BluetoothAudioManager.zip
+          # The uninstaller: the installer built without the package, so it's a fraction of its size. The installer puts it
+          # in the install folder from the package.
+          dotnet publish BluetoothAudioManager.Installer --configuration Release --output uninstaller -p:Version=$env:VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item uninstaller/BluetoothAudioManager.Installer.exe package/Uninstall.exe
+          Compress-Archive -Path package/app, package/updater, package/Uninstall.exe -DestinationPath package/BluetoothAudioManager.zip
 
       # The release's one file: the installer, carrying the package, self-contained in a single file so it needs nothing
       # installed. The installed updater downloads this same file and runs it to update.

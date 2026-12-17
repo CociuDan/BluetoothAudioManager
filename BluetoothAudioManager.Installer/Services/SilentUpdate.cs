@@ -33,9 +33,9 @@ internal static class SilentUpdate
             using (var archive = new ZipArchive(package, ZipArchiveMode.Read))
             {
                 FolderSwap.Replace(archive, InstallLayout.UpdaterFolderName, InstallLayout.UpdaterFolder(installFolder));
+                AppInstaller.PlaceUninstaller(archive, installFolder);
             }
 
-            File.Copy(Environment.ProcessPath!, Path.Combine(installFolder, InstallLayout.UninstallerName), overwrite: true);
             AppInstaller.Register(installFolder);
             UpdaterLog.Write($"Updated to version {AppInstaller.Version}.");
         }
@@ -75,10 +75,9 @@ internal static class SilentUpdate
             {
                 FolderSwap.Replace(archive, InstallLayout.AppFolderName, InstallLayout.AppFolder(installFolder));
                 FolderSwap.Replace(archive, InstallLayout.UpdaterFolderName, InstallLayout.UpdaterFolder(installFolder));
+                AppInstaller.PlaceUninstaller(archive, installFolder);
             }
 
-            // This installer, copied in, is the uninstaller from now on.
-            File.Copy(Environment.ProcessPath!, Path.Combine(installFolder, InstallLayout.UninstallerName), overwrite: true);
             AppInstaller.Register(installFolder);
             UpdaterLog.Write($"Updated to version {AppInstaller.Version}, {timer.ElapsedMilliseconds} ms into the update.");
         }
