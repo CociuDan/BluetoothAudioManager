@@ -2,19 +2,28 @@ using Jabra.NET.Sdk.Core;
 using Jabra.NET.Sdk.Core.Types;
 using Jabra.NET.Sdk.DevicePairing;
 using Jabra.NET.Sdk.Properties;
+using BluetoothAudioManager.Core.Enums;
+using BluetoothAudioManager.Core.Helpers;
 using BluetoothAudioManager.Core.Models;
 using BluetoothAudioManager.Shared.Extensions;
 
 namespace BluetoothAudioManager.Core.Services;
 
 /// <summary>
-/// Reads Jabra headsets' names and battery levels, and connects them through their adapter, using Jabra's own kit.
+/// Reads Jabra headsets' names and battery levels, connects them through their adapter, and reads and changes their sound
+/// settings, using Jabra's own kit.
 /// The kit needs a partner key from Jabra. Changed is raised on a background thread.
 /// </summary>
 public sealed class JabraHeadsets : IDisposable
 {
     private const string BatteryProperty = "batteryLevel";
     private const string ChargingProperty = "isCharging";
+    private const string SoundModeProperty = "ancMode";
+    private const string HearThroughLevelProperty = "hearThroughLevel";
+    private const string SidetoneProperty = "sidetoneEnabled";
+
+    // Some headsets never answer for a setting they don't have, so reading one gives up after this long.
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Lock _lock = new();
     private readonly Dictionary<IDevice, JabraHeadsetStatus> _headsets = [];
@@ -23,6 +32,7 @@ public sealed class JabraHeadsets : IDisposable
     private readonly Dictionary<string, int?> _lastLevels = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<IDisposable> _subscriptions = [];
     private BluetoothModule? _bluetooth;
+    private IPropertyFactory? _properties;
 
     public event Action? Changed;
 
@@ -36,6 +46,7 @@ public sealed class JabraHeadsets : IDisposable
             appId: "BluetoothAudioManager",
             appName: "Bluetooth Audio Manager"));
         var properties = await new PropertyModule(sdk).CreatePropertyFactory();
+        _properties = properties;
         _bluetooth = new BluetoothModule(sdk);
 
         // Listening starts before the kit looks for devices, so none are missed.
@@ -152,11 +163,90 @@ public sealed class JabraHeadsets : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Reads the sound mode, HearThrough level and sidetone of the headset with this name, connected through an adapter
+    /// or straight to the PC.
+    /// </summary>
+    /// <returns>The settings, each null if the headset doesn't have it, or null if the kit doesn't see the headset.</returns>
+    public async Task<JabraSoundSettings?> ReadSoundSettingsAsync(string headsetName)
+    {
+        if (_properties is not { } properties || DeviceNamed(headsetName) is not { } device)
+            return null;
+
+        var mode = await ReadAsync(properties, device, SoundModeProperty);
+        var level = await ReadAsync(properties, device, HearThroughLevelProperty);
+        var sidetone = await ReadAsync(properties, device, SidetoneProperty);
+
+        return new JabraSoundSettings(
+            mode is StringPropertyValue { Value: var name } ? JabraSoundModes.FromKit(name) : null,
+            level is IntegerPropertyValue { Value: var number } ? number : null,
+            sidetone is BooleanPropertyValue { Value: var on } ? on : null);
+    }
+
+    /// <summary>Sets the headset's sound mode.</summary>
+    /// <returns>Whether the headset took it.</returns>
+    public Task<bool> SetSoundModeAsync(string headsetName, JabraSoundMode mode) =>
+        WriteAsync(headsetName, SoundModeProperty, JabraSoundModes.ToKit(mode));
+
+    /// <summary>Sets how much of the sound around you HearThrough lets in.</summary>
+    /// <returns>Whether the headset took it.</returns>
+    public Task<bool> SetHearThroughLevelAsync(string headsetName, int level) =>
+        WriteAsync(headsetName, HearThroughLevelProperty, Math.Clamp(level, JabraSoundSettings.LowestHearThroughLevel, JabraSoundSettings.HighestHearThroughLevel));
+
+    /// <summary>Turns sidetone, which lets you hear your own voice while you talk, on or off.</summary>
+    /// <returns>Whether the headset took it.</returns>
+    public Task<bool> SetSidetoneAsync(string headsetName, bool on) =>
+        WriteAsync(headsetName, SidetoneProperty, on);
+
     private IBluetoothDongle? AdapterFor(string adapterName)
     {
         lock (_lock)
         {
             return _adapters.GetValueOrDefault(adapterName);
+        }
+    }
+
+    // A headset charging from a USB cable is listed twice, and either copy can be asked for its settings.
+    private IDevice? DeviceNamed(string headsetName)
+    {
+        lock (_lock)
+        {
+            return _headsets.Keys.FirstOrDefault(device => string.Equals(device.Name, headsetName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private async Task<bool> WriteAsync(string headsetName, string propertyName, PropertyValue value)
+    {
+        if (_properties is not { } properties || DeviceNamed(headsetName) is not { } device)
+            return false;
+
+        try
+        {
+            var map = await properties.CreateProperties(device, [propertyName]);
+            await map.StartTransaction().Set(propertyName, value).Commit();
+            return true;
+        }
+        catch (Exception)
+        {
+            // The headset refused the value or went away, and the settings show what it has once read again.
+            return false;
+        }
+    }
+
+    private static async Task<PropertyValue?> ReadAsync(IPropertyFactory properties, IDevice device, string propertyName)
+    {
+        try
+        {
+            var property = (await properties.CreateProperties(device, [propertyName]))[propertyName];
+            if (!property.IsReadWrite)
+                return null;
+
+            return await property.Get().WaitAsync(ReadTimeout);
+        }
+        catch (Exception)
+        {
+            // A setting the headset doesn't have fails or doesn't answer, and isn't shown.
+            return null;
         }
     }
 

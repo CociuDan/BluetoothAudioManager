@@ -105,6 +105,7 @@ public static class DevicePictures
         ("Jabra Evolve 65", DevicePicture.Headphones("Jabra", "JabraEvolve65.png")),
         ("Jabra Evolve 65 Mono", DevicePicture.Headphones("Jabra", "JabraEvolve65Mono.png")),
         ("Jabra Evolve2 65 Flex", DevicePicture.Headphones("Jabra", "JabraEvolve2_65Flex.png")),
+        ("Jabra Evolve2 75", DevicePicture.Headphones("Jabra", "JabraEvolve2_75.png")),
 
         // The adapter's name stands in for its headset until Jabra's kit names it, and it comes with the Evolve 65.
         ("Jabra Link 370", DevicePicture.Headphones("Jabra", "JabraEvolve65.png")),

@@ -22,6 +22,7 @@ public class DevicePicturesTests
     [InlineData("Jabra Evolve 65", "JabraEvolve65.png")]
     [InlineData("Jabra Evolve 65 Mono", "JabraEvolve65Mono.png")]
     [InlineData("Jabra Evolve2 65 Flex", "JabraEvolve2_65Flex.png")]
+    [InlineData("Jabra Evolve2 75", "JabraEvolve2_75.png")]
     [InlineData("Jabra Link 370", "JabraEvolve65.png")]
     public void FileFor_FindsThePictureByName(string deviceName, string expected)
     {

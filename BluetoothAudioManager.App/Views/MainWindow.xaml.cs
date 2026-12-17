@@ -361,13 +361,14 @@ public partial class MainWindow : Window
                     ? new BatteryReading(headset.BatteryPercent, headset.IsCharging)
                     : null)
                 : () => ReadPairedBatteryAsync(name);
-            var row = new HeadphoneRow(name, TitleFor(device), () => PictureFor(device), ProductPictures.EarbudsForDeviceName(device.Name), _settings, connection, readBattery);
+            var row = new HeadphoneRow(name, TitleFor(device), () => PictureFor(device), ProductPictures.EarbudsForDeviceName(device.Name), _settings, connection, readBattery, _jabra);
             if (device.IsUsbAdapter)
                 _usbAdapterRows.Add(row);
 
             row.LowBatteryAlert += (title, message) => LowBatteryAlert?.Invoke(title, message);
             row.DragStarted += () => StartDrag(row);
             row.ConnectionChanged += UpdateTrayIcon;
+            row.SettingsResized += () => FitToRows(row);
             _otherRows.Add(row);
             DevicesPanel.Children.Add(row);
         }
@@ -692,20 +693,42 @@ public partial class MainWindow : Window
         {
             DevicesPanel.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
 
-            var rows = DevicesPanel.Children.Cast<UIElement>().Where(row => row.Visibility == Visibility.Visible).ToList();
-
-            double HeightOfRows(int count) => Math.Ceiling(
-                rows.Take(count).Sum(row => row.DesiredSize.Height)
-                + DevicesPanel.Margin.Top + DevicesPanel.Margin.Bottom + TitleBarHeight + UpdateBarHeight + WindowEdges);
-
-            _smallestHeight = HeightOfRows(1);
-            _allDevicesHeight = HeightOfRows(rows.Count);
-            defaultHeight = HeightOfRows(DefaultVisibleRows);
+            var rows = VisibleRows();
+            _smallestHeight = HeightOfRows(rows, 1);
+            _allDevicesHeight = HeightOfRows(rows, rows.Count);
+            defaultHeight = HeightOfRows(rows, DefaultVisibleRows);
         }
 
         ResizeTo(_settings.WindowHeight ?? defaultHeight);
         KeepPlace(wasInCorner, bottom);
     }
+
+    // A row's settings can be taller than its pictures, so the list scrolls to fit them instead of the window growing,
+    // and shrinks back once they close. A row whose settings open is scrolled into view, so they can be seen.
+    private void FitToRows(HeadphoneRow row)
+    {
+        if (!_devicesShownOnce || DeviceListArea.Visibility == Visibility.Visible)
+            return;
+
+        var wasInCorner = IsInCorner();
+        var bottom = Top + Height;
+
+        DevicesPanel.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
+        var rows = VisibleRows();
+        _allDevicesHeight = HeightOfRows(rows, rows.Count);
+        ResizeTo(Height);
+        KeepPlace(wasInCorner, bottom);
+
+        // Waits for the new layout, so the row is scrolled to where it ends up.
+        if (row.SettingsOpen)
+            Dispatcher.BeginInvoke(() => row.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    // The window height that shows this many of the rows, measured beforehand.
+    private double HeightOfRows(List<UIElement> rows, int count) =>
+        Math.Ceiling(
+            rows.Take(count).Sum(row => row.DesiredSize.Height)
+            + DevicesPanel.Margin.Top + DevicesPanel.Margin.Bottom + TitleBarHeight + UpdateBarHeight + WindowEdges);
 
     // Whether the window sits where it opens by default: in the bottom-right corner, above the taskbar.
     private bool IsInCorner()

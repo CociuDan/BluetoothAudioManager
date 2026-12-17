@@ -24,6 +24,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
     private readonly DispatcherTimer _batteryTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly Func<Task<BatteryReading?>> _readBattery;
     private readonly Func<ImageSource> _picture;
+    private readonly JabraHeadsets _jabra;
     private readonly bool _isEarbuds;
     private string _title;
     private bool _reportsBattery;
@@ -32,6 +33,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
     /// <param name="earbuds">For earbuds, their buds and case, shown like the AirPods instead of a single picture.</param>
     /// <param name="connection">Follows the device. The row disposes of it.</param>
     /// <param name="readBattery">Reads the device's battery level and whether it's charging. A null reading or level means it doesn't report one.</param>
+    /// <param name="jabra">Jabra's kit, which gives a Jabra headset its sound settings, found by the row's title.</param>
     public HeadphoneRow(
         string deviceName,
         string title,
@@ -39,7 +41,8 @@ public partial class HeadphoneRow : UserControl, IDisposable
         EarbudPictures? earbuds,
         AppSettings settings,
         IAudioDeviceConnection connection,
-        Func<Task<BatteryReading?>> readBattery)
+        Func<Task<BatteryReading?>> readBattery,
+        JabraHeadsets jabra)
     {
         InitializeComponent();
 
@@ -49,6 +52,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
         _connection = connection;
         _readBattery = readBattery;
         _picture = picture;
+        _jabra = jabra;
         _isEarbuds = earbuds is not null;
         Header.Title = title;
         ShowCurrentPicture();
@@ -64,7 +68,10 @@ public partial class HeadphoneRow : UserControl, IDisposable
         var saved = SavedLowBattery;
         BatterySetting.Show(saved.Enabled, saved.Level);
         BatterySetting.Changed += OnLowBatteryChanged;
-        Header.SettingsClicked += () => ShowSettings(BatterySetting.Visibility != Visibility.Visible);
+        SoundSetting.ModeChanged += mode => ChangeSoundAsync(() => _jabra.SetSoundModeAsync(_title, mode)).Forget();
+        SoundSetting.LevelChanged += level => ChangeSoundAsync(() => _jabra.SetHearThroughLevelAsync(_title, level)).Forget();
+        SoundSetting.SidetoneChanged += on => ChangeSoundAsync(() => _jabra.SetSidetoneAsync(_title, on)).Forget();
+        Header.SettingsClicked += () => ShowSettings(!SettingsOpen);
         Header.StateChanged += OnStateChanged;
         Header.DragStarted += () => DragStarted?.Invoke();
         _batteryTimer.Tick += (_, _) => RefreshBatteryAsync().Forget();
@@ -80,12 +87,18 @@ public partial class HeadphoneRow : UserControl, IDisposable
     /// <summary>Raised when the user presses on the drag handle, to start dragging the row to another place.</summary>
     public event Action? DragStarted;
 
+    /// <summary>Raised when the settings open or close, or grow to show a Jabra headset's sound settings, as the row's height changes.</summary>
+    public event Action? SettingsResized;
+
     /// <summary>Raised when the device connects or disconnects.</summary>
     public event Action? ConnectionChanged;
 
     public string DeviceName { get; }
 
     public bool IsConnected => Header.State == DeviceConnectionState.Connected;
+
+    /// <summary>Whether the row shows its settings in place of its pictures and volume.</summary>
+    public bool SettingsOpen => SettingsArea.Visibility == Visibility.Visible;
 
     /// <summary>Shows or hides the divider above the row. Its space stays either way, so every row is the same height.</summary>
     public bool ShowDivider
@@ -143,10 +156,16 @@ public partial class HeadphoneRow : UserControl, IDisposable
 
     public void ShowSettings(bool open)
     {
-        BatterySetting.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        SettingsArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         VolumeControl.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         ShowPictures(!open);
         Header.SettingsOpen = open;
+        if (!open)
+            SoundSetting.Visibility = Visibility.Collapsed;
+
+        SettingsResized?.Invoke();
+        if (open)
+            ShowSoundSettingsAsync().Forget();
     }
 
     /// <summary>Reads the battery now, rather than waiting for the next regular check.</summary>
@@ -186,6 +205,30 @@ public partial class HeadphoneRow : UserControl, IDisposable
         var saved = SavedLowBattery;
         if (saved.Enabled && _lowBatteryWatcher.UpdatePart(_title, reading, saved.Level) is { } message)
             LowBatteryAlert?.Invoke($"{_title} battery low", message);
+    }
+
+    // Read each time the settings open, as the headset's own buttons can change them meanwhile.
+    private async Task ShowSoundSettingsAsync()
+    {
+        var settings = await _jabra.ReadSoundSettingsAsync(_title);
+
+        // The settings may have closed while the headset was asked.
+        if (settings is not { HasAny: true } || !SettingsOpen)
+            return;
+
+        SoundSetting.Show(settings);
+        if (SoundSetting.Visibility == Visibility.Visible)
+            return;
+
+        SoundSetting.Visibility = Visibility.Visible;
+        SettingsResized?.Invoke();
+    }
+
+    // If the headset refuses a change, the settings show what it has instead.
+    private async Task ChangeSoundAsync(Func<Task<bool>> change)
+    {
+        if (!await change() && SettingsOpen)
+            await ShowSoundSettingsAsync();
     }
 
     // Shows the earbuds layout or the single picture, whichever this row uses, or neither while settings are open.
