@@ -73,6 +73,27 @@ public sealed class JabraHeadsets : IDisposable
         }
     }
 
+    /// <summary>
+    /// The headset with this name connected straight to the PC over Bluetooth, such as an Evolve2 75 paired with Windows
+    /// instead of its Link adapter, or null if the kit doesn't see it or sees it through an adapter, whose row shows it.
+    /// </summary>
+    public JabraHeadsetStatus? FindDirect(string headsetName)
+    {
+        lock (_lock)
+        {
+            var copies = _headsets.Values
+                .Where(headset => string.Equals(headset.Name, headsetName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (copies.Count == 0 || copies.Any(headset => headset.AdapterName is not null))
+                return null;
+
+            // Charging from a USB cable can list it twice, as with an adapter, so the level comes from either copy.
+            var level = copies.Select(headset => headset.BatteryPercent).FirstOrDefault(percent => percent is not null)
+                ?? _lastLevels.GetValueOrDefault(headsetName);
+            return copies[0] with { BatteryPercent = level, IsCharging = copies.Any(headset => headset.IsCharging) };
+        }
+    }
+
     /// <summary>The connected headset's name, or the last one seen on this adapter, so the name stays while the headset is off.</summary>
     public string? HeadsetNameFor(string adapterName)
     {

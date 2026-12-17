@@ -354,12 +354,13 @@ public partial class MainWindow : Window
             IAudioDeviceConnection connection = device.IsUsbAdapter
                 ? new UsbHeadsetMonitor(name, _jabra)
                 : new DeviceConnectionMonitor(name);
-            // Windows stores only a level, so only Jabra's kit can say a headset is charging.
+            // Windows stores only a level, so only Jabra's kit can say a headset is charging. A Jabra headset paired straight
+            // with Windows, such as an Evolve2 75 without its adapter, takes both from the kit when it reports a level.
             Func<Task<BatteryReading?>> readBattery = device.IsUsbAdapter
                 ? () => Task.FromResult(_jabra.FindByAdapter(name) is { } headset
                     ? new BatteryReading(headset.BatteryPercent, headset.IsCharging)
                     : null)
-                : async () => new BatteryReading(await DeviceBatteryReader.ReadPercentAsync(name), false);
+                : () => ReadPairedBatteryAsync(name);
             var row = new HeadphoneRow(name, TitleFor(device), () => PictureFor(device), ProductPictures.EarbudsForDeviceName(device.Name), _settings, connection, readBattery);
             if (device.IsUsbAdapter)
                 _usbAdapterRows.Add(row);
@@ -393,6 +394,14 @@ public partial class MainWindow : Window
             SizeToDevices();
             PositionWindow();
         }
+    }
+
+    private async Task<BatteryReading?> ReadPairedBatteryAsync(string name)
+    {
+        if (_jabra.FindDirect(name) is { BatteryPercent: not null } headset)
+            return new BatteryReading(headset.BatteryPercent, headset.IsCharging);
+
+        return new BatteryReading(await DeviceBatteryReader.ReadPercentAsync(name), false);
     }
 
     // A headset on a USB adapter is named after the headset once Jabra's kit reports it, and after the adapter until then.
