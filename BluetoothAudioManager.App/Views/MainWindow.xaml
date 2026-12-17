@@ -213,7 +213,7 @@
             <StackPanel x:Name="DevicesPanel" Margin="8,-5,20,20">
             <!-- A Border, like the other rows' UserControl, so it can be lifted as a card while dragged. -->
             <Border x:Name="AirPodsSection" Visibility="Collapsed">
-            <StackPanel>
+            <StackPanel x:Name="AirPodsLayout">
                 <Border x:Name="AirPodsDivider" Height="1" Margin="22,12,0,12" Visibility="Hidden"
                         Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
                 <local:DeviceHeader x:Name="AirPodsHeader" Title="AirPods" ShowSettings="True" />
@@ -245,7 +245,10 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- The same height as the pictures (130) and the volume slider (12 above it, 30 high) it replaces, so nothing else moves. -->
+                <!--
+                    The same height as the pictures (130) and the volume slider (12 above it, 30 high) it replaces, so nothing else moves.
+                    With Always show device settings on, it moves under the volume slider instead, and the pictures stay.
+                -->
                 <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Height="172" Margin="22,0,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>

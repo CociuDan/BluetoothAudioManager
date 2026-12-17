@@ -21,6 +21,7 @@ public sealed class JabraHeadsets : IDisposable
     private const string SoundModeProperty = "ancMode";
     private const string HearThroughLevelProperty = "hearThroughLevel";
     private const string SidetoneProperty = "sidetoneEnabled";
+    private const string MixProperty = "hearThroughMixEnabled";
 
     // Some headsets never answer for a setting they don't have, so reading one gives up after this long.
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
@@ -176,17 +177,34 @@ public sealed class JabraHeadsets : IDisposable
         var mode = await ReadAsync(properties, device, SoundModeProperty);
         var level = await ReadAsync(properties, device, HearThroughLevelProperty);
         var sidetone = await ReadAsync(properties, device, SidetoneProperty);
+        var mix = await ReadAsync(properties, device, MixProperty);
+        var modeName = (mode as StringPropertyValue)?.Value;
 
+        // A headset with its own mix setting says whether music stops; otherwise only its HearThrough mode shows it.
         return new JabraSoundSettings(
-            mode is StringPropertyValue { Value: var name } ? JabraSoundModes.FromKit(name) : null,
+            JabraSoundModes.FromKit(modeName),
             level is IntegerPropertyValue { Value: var number } ? number : null,
-            sidetone is BooleanPropertyValue { Value: var on } ? on : null);
+            sidetone is BooleanPropertyValue { Value: var on } ? on : null,
+            mix is BooleanPropertyValue { Value: var mixes } ? !mixes : JabraSoundModes.PausesMusic(modeName));
     }
 
     /// <summary>Sets the headset's sound mode.</summary>
+    /// <param name="pauseOnHearThrough">For HearThrough, whether music stops rather than mixing with the sound around you.</param>
     /// <returns>Whether the headset took it.</returns>
-    public Task<bool> SetSoundModeAsync(string headsetName, JabraSoundMode mode) =>
-        WriteAsync(headsetName, SoundModeProperty, JabraSoundModes.ToKit(mode));
+    public Task<bool> SetSoundModeAsync(string headsetName, JabraSoundMode mode, bool pauseOnHearThrough) =>
+        WriteAsync(headsetName, SoundModeProperty, JabraSoundModes.ToKit(mode, pauseOnHearThrough));
+
+    /// <summary>
+    /// Sets whether music stops during HearThrough, through the headset's own mix setting if it has one, and by switching
+    /// between its two HearThrough modes while HearThrough is on.
+    /// </summary>
+    /// <returns>Whether the headset took it either way.</returns>
+    public async Task<bool> SetPauseOnHearThroughAsync(string headsetName, bool pause, bool inHearThrough)
+    {
+        var mixSet = await WriteAsync(headsetName, MixProperty, !pause);
+        var modeSet = inHearThrough && await SetSoundModeAsync(headsetName, JabraSoundMode.HearThrough, pause);
+        return mixSet || modeSet || !inHearThrough;
+    }
 
     /// <summary>Sets how much of the sound around you HearThrough lets in.</summary>
     /// <returns>Whether the headset took it.</returns>

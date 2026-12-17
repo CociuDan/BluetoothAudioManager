@@ -8,7 +8,8 @@ using BluetoothAudioManager.Core.Models;
 namespace BluetoothAudioManager.App.Views;
 
 /// <summary>
-/// A Jabra headset's sound mode, HearThrough level and sidetone. Each shows only if the headset has it.
+/// A Jabra headset's sound mode, HearThrough level, whether music stops during HearThrough, and sidetone.
+/// Each shows only if the headset has it.
 /// </summary>
 public partial class JabraSoundSetting : UserControl
 {
@@ -37,8 +38,17 @@ public partial class JabraSoundSetting : UserControl
     /// <summary>Raised with the HearThrough level once the user stops moving the slider.</summary>
     public event Action<int>? LevelChanged;
 
+    /// <summary>Raised when the user chooses whether music stops during HearThrough.</summary>
+    public event Action<bool>? PauseChanged;
+
     /// <summary>Raised when the user turns sidetone on or off.</summary>
     public event Action<bool>? SidetoneChanged;
+
+    /// <summary>The sound mode shown, or null if the headset doesn't have one.</summary>
+    public JabraSoundMode? Mode => _mode;
+
+    /// <summary>Whether music stops during HearThrough, as the switch shows it.</summary>
+    public bool PauseOnHearThrough => PauseToggle.IsChecked == true;
 
     /// <summary>Shows the headset's settings, hiding the ones it doesn't have.</summary>
     public void Show(JabraSoundSettings settings)
@@ -48,14 +58,16 @@ public partial class JabraSoundSetting : UserControl
 
         ModeArea.Visibility = settings.Mode is not null ? Visibility.Visible : Visibility.Collapsed;
         LevelArea.Visibility = settings.HearThroughLevel is not null ? Visibility.Visible : Visibility.Collapsed;
+        PauseArea.Visibility = settings.PauseOnHearThrough is not null ? Visibility.Visible : Visibility.Collapsed;
         SidetoneArea.Visibility = settings.Sidetone is not null ? Visibility.Visible : Visibility.Collapsed;
 
         LevelSlider.Value = settings.HearThroughLevel ?? JabraSoundSettings.DefaultHearThroughLevel;
         SidetoneToggle.IsChecked = settings.Sidetone == true;
+        PauseToggle.IsChecked = settings.PauseOnHearThrough == true;
         _showing = false;
 
         ShowMode(settings.Mode);
-        ShowSidetone();
+        ShowSwitches();
     }
 
     private void AncButton_Click(object sender, RoutedEventArgs e) => PickMode(JabraSoundMode.Anc);
@@ -64,9 +76,15 @@ public partial class JabraSoundSetting : UserControl
 
     private void OffButton_Click(object sender, RoutedEventArgs e) => PickMode(JabraSoundMode.Off);
 
+    private void PauseToggle_Click(object sender, RoutedEventArgs e)
+    {
+        ShowSwitches();
+        PauseChanged?.Invoke(PauseOnHearThrough);
+    }
+
     private void SidetoneToggle_Click(object sender, RoutedEventArgs e)
     {
-        ShowSidetone();
+        ShowSwitches();
         SidetoneChanged?.Invoke(SidetoneToggle.IsChecked == true);
     }
 
@@ -102,7 +120,7 @@ public partial class JabraSoundSetting : UserControl
         _levelTimer.Start();
     }
 
-    // The chosen mode is in the accent color. The level only changes HearThrough, so it's dimmed in the other modes.
+    // The chosen mode is in the accent color. The level and pausing only apply to HearThrough, so they're dimmed in the other modes.
     private void ShowMode(JabraSoundMode? mode)
     {
         _mode = mode;
@@ -113,9 +131,15 @@ public partial class JabraSoundSetting : UserControl
         var levelApplies = mode is null or JabraSoundMode.HearThrough;
         LevelSlider.IsEnabled = levelApplies;
         LevelArea.Opacity = levelApplies ? 1 : 0.5;
+        PauseToggle.IsEnabled = levelApplies;
+        PauseArea.Opacity = levelApplies ? 1 : 0.5;
     }
 
-    private void ShowSidetone() => SidetoneText.Text = SidetoneToggle.IsChecked == true ? "On" : "Off";
+    private void ShowSwitches()
+    {
+        PauseText.Text = PauseOnHearThrough ? "On" : "Off";
+        SidetoneText.Text = SidetoneToggle.IsChecked == true ? "On" : "Off";
+    }
 
     private Style StyleFor(bool chosen) => (Style)FindResource(chosen ? "AccentFlatButtonStyle" : "FlatButtonStyle");
 }

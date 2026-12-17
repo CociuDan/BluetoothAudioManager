@@ -57,6 +57,9 @@ public partial class AppSettingsPanel : UserControl
     /// <summary>Raised after Blue icon when connected is turned on or off.</summary>
     public event Action? BlueIconChanged;
 
+    /// <summary>Raised after Always show device settings is turned on or off.</summary>
+    public event Action? AlwaysShowSettingsChanged;
+
     /// <summary>Raised when Restart is clicked, to switch to the ready version.</summary>
     public event Action? UpdateClicked;
 
@@ -67,6 +70,7 @@ public partial class AppSettingsPanel : UserControl
         _showing = true;
         ThemeBox.SelectedIndex = settings.UseLightTheme ? LightIndex : DarkIndex;
         BlueIconToggle.IsChecked = settings.BlueIconWhenConnected;
+        AlwaysShowSettingsToggle.IsChecked = settings.AlwaysShowDeviceSettings;
         StartupToggle.IsChecked = StartupRegistration.IsEnabled;
         RememberPositionToggle.IsChecked = settings.RememberPosition;
         TransparencySlider.Value = WindowBackdrop.ClampTransparency(settings.Transparency);
@@ -308,6 +312,17 @@ public partial class AppSettingsPanel : UserControl
         BlueIconChanged?.Invoke();
     }
 
+    private void AlwaysShowSettingsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settings is null)
+            return;
+
+        _settings.AlwaysShowDeviceSettings = AlwaysShowSettingsToggle.IsChecked == true;
+        _settings.Save();
+        UpdateText();
+        AlwaysShowSettingsChanged?.Invoke();
+    }
+
     private void RememberPositionToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_settings is null)
@@ -340,6 +355,7 @@ public partial class AppSettingsPanel : UserControl
     private void UpdateText()
     {
         BlueIconText.Text = BlueIconToggle.IsChecked == true ? "On" : "Off";
+        AlwaysShowSettingsText.Text = AlwaysShowSettingsToggle.IsChecked == true ? "On" : "Off";
         StartupText.Text = StartupToggle.IsChecked == true ? "On" : "Off";
         RememberPositionText.Text = RememberPositionToggle.IsChecked == true ? "On" : "Off";
         AutomaticUpdatesText.Text = AutomaticUpdatesToggle.IsChecked == true ? "On" : "Off";

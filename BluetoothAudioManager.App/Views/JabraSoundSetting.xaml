@@ -33,6 +33,19 @@
                            HorizontalAlignment="Right" />
             </Grid>
         </StackPanel>
+        <Grid x:Name="PauseArea" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Pause on HearThrough" FontSize="14" />
+            <TextBlock x:Name="PauseText" Grid.Column="1" Text="Off" FontSize="12" Margin="0,0,8,0"
+                       VerticalAlignment="Center" />
+            <ToggleButton x:Name="PauseToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
+                          VerticalAlignment="Center" Click="PauseToggle_Click"
+                          AutomationProperties.Name="Pause on HearThrough" />
+        </Grid>
         <Grid x:Name="SidetoneArea" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

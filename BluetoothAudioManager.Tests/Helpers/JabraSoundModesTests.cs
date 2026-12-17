@@ -32,4 +32,31 @@ public class JabraSoundModesTests
     {
         Assert.Equal(mode, JabraSoundModes.FromKit(JabraSoundModes.ToKit(mode)));
     }
+
+    [Theory]
+    [InlineData(true, "hearThrough")]
+    [InlineData(false, "hearThroughMix")]
+    public void ToKit_PicksTheHearThroughModeByPausing(bool pause, string expected)
+    {
+        Assert.Equal(expected, JabraSoundModes.ToKit(JabraSoundMode.HearThrough, pause));
+    }
+
+    [Theory]
+    [InlineData(JabraSoundMode.Off, "off")]
+    [InlineData(JabraSoundMode.Anc, "anc")]
+    public void ToKit_IgnoresPausingOutsideHearThrough(JabraSoundMode mode, string expected)
+    {
+        Assert.Equal(expected, JabraSoundModes.ToKit(mode, pauseOnHearThrough: false));
+    }
+
+    [Theory]
+    [InlineData("hearThrough", true)]
+    [InlineData("hearThroughMix", false)]
+    [InlineData("anc", null)]
+    [InlineData("off", null)]
+    [InlineData(null, null)]
+    public void PausesMusic_IsKnownOnlyInHearThrough(string? name, bool? expected)
+    {
+        Assert.Equal(expected, JabraSoundModes.PausesMusic(name));
+    }
 }

@@ -17,11 +17,21 @@ public static class JabraSoundModes
         };
 
     /// <summary>The name Jabra's kit uses for the sound mode.</summary>
-    public static string ToKit(JabraSoundMode mode) =>
+    /// <param name="pauseOnHearThrough">For HearThrough, whether music stops rather than mixing with the sound around you.</param>
+    public static string ToKit(JabraSoundMode mode, bool pauseOnHearThrough = true) =>
         mode switch
         {
             JabraSoundMode.Anc => "anc",
-            JabraSoundMode.HearThrough => "hearThrough",
+            JabraSoundMode.HearThrough => pauseOnHearThrough ? "hearThrough" : "hearThroughMix",
             _ => "off",
+        };
+
+    /// <summary>Whether music stops in this HearThrough mode, or null for a mode that isn't HearThrough.</summary>
+    public static bool? PausesMusic(string? name) =>
+        name switch
+        {
+            "hearThrough" => true,
+            "hearThroughMix" => false,
+            _ => null,
         };
 }

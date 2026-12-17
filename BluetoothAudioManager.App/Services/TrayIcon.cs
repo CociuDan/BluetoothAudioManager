@@ -59,7 +59,7 @@ internal sealed class TrayIcon : IDisposable
 
     // Bluetooth's own blue, for the symbol while headphones are connected, and the speaker's gray, as in TrayIcon.svg.
     private static readonly Color ConnectedBlue = Color.FromRgb(0x00, 0x82, 0xFC);
-    private static readonly Color SpeakerGray = Color.FromRgb(0x8A, 0x8A, 0x8A);
+    private static readonly Color SpeakerGray = Color.FromRgb(0xB4, 0xB4, 0xB4);
 
     private readonly Action _onClick;
     private readonly Action _onExit;
@@ -278,18 +278,20 @@ internal sealed class TrayIcon : IDisposable
     {
         var size = GetSystemMetrics(SmallIconWidth);
 
-        // In the .svg, the symbol is scaled to three quarters and moved left, its stroke and gap with it.
+        // As in the .svg, the symbol is almost full height with bold lines, so it reads at 16 pixels, and the speaker
+        // is shrunk into the bottom-right corner.
         var symbol = Geometry.Parse("M6 7 L18 17 L12 22 V2 L18 7 L6 17");
-        var symbolPlace = new TransformGroup { Children = { new ScaleTransform(0.75, 0.75), new TranslateTransform(-2.4, 0.4) } };
-        var gap = symbol.GetWidenedPathGeometry(RoundPen(Brushes.Black, 5.6));
+        var symbolPlace = new TransformGroup { Children = { new ScaleTransform(0.92, 0.92), new TranslateTransform(-3.9, -0.3) } };
+        var gap = symbol.GetWidenedPathGeometry(RoundPen(Brushes.Black, 6.6));
         gap.Transform = symbolPlace;
 
         var cone = Geometry.Parse("M10.5,15.6 H13.2 L16.8,12.6 V22.6 L13.2,19.6 H10.5 Z");
         var speaker = new GeometryGroup { FillRule = FillRule.Nonzero };
         speaker.Children.Add(cone);
-        speaker.Children.Add(cone.GetWidenedPathGeometry(RoundPen(Brushes.Black, 0.8)));
-        speaker.Children.Add(Geometry.Parse("M18.8,15.4 A3.4,3.4 0 0 1 18.8,19.8").GetWidenedPathGeometry(RoundPen(Brushes.Black, 1.5)));
-        speaker.Children.Add(Geometry.Parse("M21,13.2 A6.2,6.2 0 0 1 21,22").GetWidenedPathGeometry(RoundPen(Brushes.Black, 1.5)));
+        speaker.Children.Add(cone.GetWidenedPathGeometry(RoundPen(Brushes.Black, 1.3)));
+        speaker.Children.Add(Geometry.Parse("M18.8,15.4 A3.4,3.4 0 0 1 18.8,19.8").GetWidenedPathGeometry(RoundPen(Brushes.Black, 2.4)));
+        speaker.Children.Add(Geometry.Parse("M21,13.2 A6.2,6.2 0 0 1 21,22").GetWidenedPathGeometry(RoundPen(Brushes.Black, 2.4)));
+        speaker.Transform = new TransformGroup { Children = { new ScaleTransform(0.775, 0.775), new TranslateTransform(5.4, 5.4) } };
         var cutSpeaker = Geometry.Combine(speaker, gap, GeometryCombineMode.Exclude, null);
 
         var visual = new DrawingVisual();
@@ -298,7 +300,7 @@ internal sealed class TrayIcon : IDisposable
             context.PushTransform(new ScaleTransform(size / 24.0, size / 24.0));
             context.DrawGeometry(new SolidColorBrush(SpeakerGray), null, cutSpeaker);
             context.PushTransform(symbolPlace);
-            context.DrawGeometry(null, RoundPen(new SolidColorBrush(symbolColor), 2.6), symbol);
+            context.DrawGeometry(null, RoundPen(new SolidColorBrush(symbolColor), 3.3), symbol);
             context.Pop();
             context.Pop();
         }

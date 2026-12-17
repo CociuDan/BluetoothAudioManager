@@ -51,6 +51,12 @@ public sealed class AppSettings
     /// <summary>Low battery settings for other headphones, by their Windows name.</summary>
     public Dictionary<string, DeviceLowBattery> DeviceLowBattery { get; set; } = [];
 
+    /// <summary>
+    /// Whether music stops during HearThrough, for Jabra headsets by their Windows name. Used for a headset that can't say
+    /// itself, as it only shows by the HearThrough mode it's in.
+    /// </summary>
+    public Dictionary<string, bool> JabraPauseOnHearThrough { get; set; } = [];
+
     /// <summary>How see-through the window is, in percent: 0 is solid, and 100 is the most allowed, so it's never fully see-through.</summary>
     public int Transparency { get; set; } = WindowBackdrop.DefaultTransparency;
 
@@ -59,6 +65,9 @@ public sealed class AppSettings
 
     /// <summary>Whether the tray icon's Bluetooth symbol turns blue while any headphones are connected. Off by default.</summary>
     public bool BlueIconWhenConnected { get; set; }
+
+    /// <summary>Whether every device shows its settings under it all the time, with no settings button, so they take no clicks.</summary>
+    public bool AlwaysShowDeviceSettings { get; set; }
 
     /// <summary>
     /// The partner key Jabra gives registered developers, which its kit needs to read Jabra headsets' battery levels.
