@@ -727,8 +727,8 @@ public partial class MainWindow : Window
         KeepPlace(wasInCorner, bottom);
 
         // Waits for the new layout, so the row is scrolled to where it ends up.
-        if (row is HeadphoneRow { SettingsOpen: true } && !_settings.AlwaysShowDeviceSettings)
-            Dispatcher.BeginInvoke(() => row.BringIntoView(), DispatcherPriority.Loaded);
+        if (row is HeadphoneRow { SettingsOpen: true } openRow && !_settings.AlwaysShowDeviceSettings)
+            Dispatcher.BeginInvoke(() => openRow.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     // The window height that shows this many of the rows, measured beforehand.

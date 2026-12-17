@@ -73,6 +73,10 @@ A Windows tray app (C#, WPF, .NET 10) for Bluetooth headphones: battery levels, 
 ## Working on this project
 
 - **Design changes go to the draft first:** https://claude.ai/artifact/4VwCC2omZBSoLuQ1LtCNYc. They reach the app only after the user says "Yes, add to app". If a change reaches the app first, bring the draft back in line.
+- **Keeping the draft tidy:**
+  - Once the user picks one of several design options, delete the others from the draft.
+  - A new setting goes into the existing Settings picture, never a new section or settings mockup of its own.
+  - The draft is ordered: the app's basic functionality, then settings, then icons, then device support.
 - **The user builds, runs and tests the app.** Don't do it yourself, and say when changes are unbuilt.
 - **The user commits and pushes.** Don't offer to.
 - **No Claude attribution** in commits or PRs: no `Co-Authored-By: Claude`, no "Generated with Claude Code".
