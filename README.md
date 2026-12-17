@@ -1,6 +1,6 @@
 # BluetoothAudioManager
 
-A Windows app that shows the battery of each AirPod and the case, and connects or disconnects your paired Bluetooth headphones.
+A Windows tray app for Bluetooth headphones: battery levels, connecting, the system output, volume, AirPods ear detection and Jabra headset settings.
 
 ![The window with both devices disconnected](docs/images/1-disconnected.png)
 
