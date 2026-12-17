@@ -136,7 +136,7 @@ public sealed class UpdateWorker : BackgroundService
 
     /// <param name="askedByApp">
     /// Whether someone asked for this check, with Check now or the tray menu's Check for updates. Only then is a
-    /// dismissed version downloaded and offered again.
+    /// dismissed version offered again.
     /// </param>
     /// <param name="prepare">
     /// Whether a newer version is downloaded and unpacked. Without, it's only noted as available, for the app to offer
@@ -149,8 +149,8 @@ public sealed class UpdateWorker : BackgroundService
         {
             var latest = await _github.LatestAsync(stop);
 
-            // A version that failed to install isn't offered again, until a newer one comes out. Neither is a dismissed
-            // one, unless someone asks for a check.
+            // A version that failed to install isn't offered again, until a newer one comes out. Neither is a dismissed one,
+            // unless someone asks for a check.
             if (latest is null
                 || !Versions.IsNewer(latest.Version, InstallLayout.InstalledVersion)
                 || latest.Version == InstallLayout.FailedVersion

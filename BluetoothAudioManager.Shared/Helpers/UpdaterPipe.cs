@@ -23,7 +23,7 @@ public static class UpdaterPipe
 
     /// <summary>
     /// Checks GitHub now without downloading anything, and answers with the status: available with the newer version, or
-    /// ready if that version is already prepared. Offers a dismissed version again, as someone asked.
+    /// ready if that version is already prepared. A dismissed version is offered again, as someone asked.
     /// </summary>
     public const string FindCommand = "find";
 
@@ -41,7 +41,7 @@ public static class UpdaterPipe
 
     /// <summary>
     /// Followed by a version, dismisses it: deletes its downloaded and unpacked files, and doesn't download or offer it
-    /// again by itself, only when the app asks for a check. Answers ok.
+    /// again until a newer version comes out or the app asks for a check. Answers ok.
     /// </summary>
     public const string DismissCommand = "dismiss";
 

@@ -65,8 +65,8 @@ internal sealed class AppUpdater : IDisposable
 
     /// <summary>
     /// Asks the updater to look on GitHub now, without downloading anything. A newer version comes back as available,
-    /// or as ready if the updater already got it ready by itself, which is announced as usual. A dismissed version is
-    /// found again, as someone asked.
+    /// or as ready if the updater already got it ready by itself, which is announced as usual. A dismissed version
+    /// is found again, as someone asked, and stops being dismissed.
     /// </summary>
     public async Task<UpdateStatus> FindAsync()
     {
@@ -88,7 +88,7 @@ internal sealed class AppUpdater : IDisposable
     }
 
     /// <summary>
-    /// Dismisses the ready version: the updater deletes its files and doesn't offer it again by itself.
+    /// Dismisses the ready version: the updater deletes its files and doesn't offer it again until a newer one comes out or someone checks.
     /// Returns whether the updater did it. If not, the version is announced again, as it's still there.
     /// </summary>
     public async Task<bool> DismissAsync(string version)

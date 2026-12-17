@@ -847,7 +847,7 @@ public partial class MainWindow : Window
 
     private void UpdateButton_Click(object sender, RoutedEventArgs e) => UpdateClicked?.Invoke();
 
-    // Dismisses the version, not just the bar: the updater deletes its files and doesn't offer it again by itself.
+    // Dismisses the version, not just the bar: the updater deletes its files and doesn't offer it again until a newer one comes out or someone checks.
     private void DismissUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (_readyUpdateVersion is { } version)

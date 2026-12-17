@@ -91,7 +91,7 @@ public static class InstallLayout
     /// <summary>A version that failed to install, so the updater doesn't offer it again.</summary>
     public const string FailedVersionValue = "FailedVersion";
 
-    /// <summary>A version dismissed from the app, so the updater doesn't download or offer it again by itself.</summary>
+    /// <summary>A version dismissed from the app, so the updater doesn't download or offer it again until a newer one comes out or someone checks.</summary>
     public const string DismissedVersionValue = "DismissedVersion";
 
     /// <summary>The app's own key, under HKEY_LOCAL_MACHINE, with the install folder and version.</summary>
