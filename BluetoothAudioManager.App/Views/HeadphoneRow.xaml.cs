@@ -30,6 +30,9 @@ public partial class HeadphoneRow : UserControl, IDisposable
     private bool _reportsBattery;
     private bool _alwaysShowSettings;
 
+    // Pause on HearThrough was changed while the headset was off, so it's set on the headset once it can be.
+    private bool _pausePending;
+
     /// <param name="picture">Gets the headphones picture for the current theme, shown unless earbud pictures are given.</param>
     /// <param name="earbuds">For earbuds, their buds and case, shown like the AirPods instead of a single picture.</param>
     /// <param name="connection">Follows the device. The row disposes of it.</param>
@@ -103,15 +106,15 @@ public partial class HeadphoneRow : UserControl, IDisposable
     public bool SettingsOpen => SettingsArea.Visibility == Visibility.Visible;
 
     /// <summary>
-    /// Whether the settings always show under the volume, with the pictures kept and no settings button. They show while
-    /// the device is connected and reports a battery level, as the settings button would.
+    /// Whether the settings always show under the volume, with the pictures kept and no settings button. They show
+    /// whenever the settings button would, connected or not.
     /// </summary>
     public bool AlwaysShowSettings
     {
         set
         {
             _alwaysShowSettings = value;
-            Header.ShowSettings = _reportsBattery && !value;
+            Header.ShowSettings = CanShowSettings && !value;
             RowPanel.Children.Remove(SettingsArea);
             RowPanel.Children.Insert(value ? RowPanel.Children.Count : RowPanel.Children.IndexOf(VolumeControl), SettingsArea);
             SettingsArea.MinHeight = value ? 0 : 172;
@@ -155,10 +158,14 @@ public partial class HeadphoneRow : UserControl, IDisposable
         }
     }
 
-    private bool CanShowSettings => IsConnected && _reportsBattery;
+    // A device has settings once it reports a battery level, or if it's a Jabra headset whose sound settings were read
+    // before, so they show even when it's off from the start.
+    private bool CanShowSettings => _reportsBattery || SavedSound is not null;
 
     private DeviceLowBattery SavedLowBattery =>
         _settings.DeviceLowBattery.GetValueOrDefault(DeviceName) ?? new DeviceLowBattery();
+
+    private JabraSoundSettings? SavedSound => _settings.JabraLastSoundSettings.GetValueOrDefault(DeviceName);
 
     // Earbuds show their level under the buds, and headphones under their picture.
     private BatteryBadge LevelBadge => _isEarbuds ? EarbudsBadge : Badge;
@@ -207,6 +214,10 @@ public partial class HeadphoneRow : UserControl, IDisposable
     {
         BatteryReading? reading = null;
 
+        // Jabra's kit can find a headset a while after it connects, so its dimmed settings are read again until it does.
+        if (IsConnected && SettingsOpen && SoundSetting.Offline)
+            ShowSoundSettingsAsync().Forget();
+
         if (IsConnected)
         {
             try
@@ -229,7 +240,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
         {
             _reportsBattery = true;
             Header.ShowSettings = !_alwaysShowSettings;
-            if (_alwaysShowSettings && IsConnected)
+            if (_alwaysShowSettings && !SettingsOpen)
                 ShowSettings(true);
 
             // The badge's space is kept from the start, so showing it doesn't change the row's height.
@@ -244,20 +255,66 @@ public partial class HeadphoneRow : UserControl, IDisposable
             LowBatteryAlert?.Invoke($"{_title} battery low", message);
     }
 
-    // Read each time the settings open, as the headset's own buttons can change them meanwhile.
+    // Read each time the settings open, as the headset's own buttons can change them meanwhile. While the headset is off,
+    // the values last read from it show dimmed instead.
     private async Task ShowSoundSettingsAsync()
     {
+        if (!IsConnected)
+        {
+            ShowSound(SavedSound, offline: true);
+            return;
+        }
+
         var settings = await _jabra.ReadSoundSettingsAsync(_title);
+        if (settings is not { HasAny: true })
+        {
+            // Not found by Jabra's kit yet, or not a Jabra headset: anything already shown stays until it's found.
+            if (SoundSetting.Visibility != Visibility.Visible)
+                ShowSound(SavedSound, offline: true);
+
+            return;
+        }
+
+        if (_pausePending && settings.Mode is not null)
+        {
+            _pausePending = false;
+            var pause = _settings.JabraPauseOnHearThrough.GetValueOrDefault(DeviceName);
+            if (await _jabra.SetPauseOnHearThroughAsync(_title, pause, settings.Mode == JabraSoundMode.HearThrough))
+                settings = settings with { PauseOnHearThrough = pause };
+        }
 
         // A headset that doesn't say whether music stops uses the choice saved for it, as long as it has HearThrough to apply it to.
         if (settings is { PauseOnHearThrough: null, Mode: not null })
             settings = settings with { PauseOnHearThrough = _settings.JabraPauseOnHearThrough.GetValueOrDefault(DeviceName) };
 
-        // The settings may have closed while the headset was asked.
-        if (settings is not { HasAny: true } || !SettingsOpen)
+        RememberSound(settings);
+
+        // The headset may have disconnected while it was asked.
+        ShowSound(settings, offline: !IsConnected);
+    }
+
+    // Shows the settings, or hides them if there are none, as long as the settings are still open.
+    private void ShowSound(JabraSoundSettings? settings, bool offline)
+    {
+        if (!SettingsOpen)
             return;
 
+        if (settings is not { HasAny: true })
+        {
+            if (SoundSetting.Visibility != Visibility.Visible)
+                return;
+
+            SoundSetting.Visibility = Visibility.Collapsed;
+            SettingsResized?.Invoke();
+            return;
+        }
+
+        // While the headset is off, whether music stops is the choice saved for it, which may have changed since.
+        if (offline && settings.Mode is not null && _settings.JabraPauseOnHearThrough.TryGetValue(DeviceName, out var pause))
+            settings = settings with { PauseOnHearThrough = pause };
+
         SoundSetting.Show(settings);
+        SoundSetting.Offline = offline;
         if (SoundSetting.Visibility == Visibility.Visible)
             return;
 
@@ -265,18 +322,37 @@ public partial class HeadphoneRow : UserControl, IDisposable
         SettingsResized?.Invoke();
     }
 
+    // Saved only when they change, as they're read each time the settings open.
+    private void RememberSound(JabraSoundSettings settings)
+    {
+        if (settings == SavedSound)
+            return;
+
+        _settings.JabraLastSoundSettings[DeviceName] = settings;
+        _settings.Save();
+    }
+
+    // Saved as the app's own choice. While the headset is off, it's set on the headset the next time its settings are read.
     private void OnPauseOnHearThroughChanged(bool pause)
     {
         _settings.JabraPauseOnHearThrough[DeviceName] = pause;
         _settings.Save();
+        if (SoundSetting.Offline)
+        {
+            _pausePending = true;
+            return;
+        }
+
         var inHearThrough = SoundSetting.Mode == JabraSoundMode.HearThrough;
         ChangeSoundAsync(() => _jabra.SetPauseOnHearThroughAsync(_title, pause, inHearThrough)).Forget();
     }
 
-    // If the headset refuses a change, the settings show what it has instead.
+    // If the headset refuses a change, the settings show what it has instead. A change it takes is remembered, to show while it's off.
     private async Task ChangeSoundAsync(Func<Task<bool>> change)
     {
-        if (!await change() && SettingsOpen)
+        if (await change())
+            RememberSound(SoundSetting.Current);
+        else if (SettingsOpen)
             await ShowSoundSettingsAsync();
     }
 
@@ -289,11 +365,14 @@ public partial class HeadphoneRow : UserControl, IDisposable
 
     private void OnStateChanged(DeviceConnectionState state)
     {
-        // Settings can only be opened while connected, so they close when the device disconnects.
-        if (state != DeviceConnectionState.Connected)
+        // Settings stay open as the device connects or disconnects, and the headset's own ones are dimmed while it's off.
+        // They only close once the device is no longer paired.
+        if (state == DeviceConnectionState.NotPaired)
             ShowSettings(false);
-        else if (_alwaysShowSettings && _reportsBattery)
+        else if (_alwaysShowSettings && CanShowSettings)
             ShowSettings(true);
+        else if (SettingsOpen)
+            ShowSoundSettingsAsync().Forget();
 
         VolumeControl.Refresh();
         RefreshBatteryAsync().Forget();

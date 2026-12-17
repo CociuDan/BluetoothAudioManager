@@ -1,10 +1,14 @@
 using System.IO;
 using System.Text.Json;
 using BluetoothAudioManager.App.Services;
+using BluetoothAudioManager.Core.Models;
 
 namespace BluetoothAudioManager.App.Models;
 
-/// <summary>The user's preferences, saved in their app data folder. Device readings are never saved here.</summary>
+/// <summary>
+/// The user's preferences, saved in their app data folder. Device readings aren't saved here, apart from the Jabra
+/// sound settings last read, so they can be shown while the headset is off.
+/// </summary>
 public sealed class AppSettings
 {
     private static readonly string FilePath = Path.Combine(
@@ -56,6 +60,12 @@ public sealed class AppSettings
     /// itself, as it only shows by the HearThrough mode it's in.
     /// </summary>
     public Dictionary<string, bool> JabraPauseOnHearThrough { get; set; } = [];
+
+    /// <summary>
+    /// The sound settings last read from each Jabra headset, by its Windows name, shown dimmed while it's off.
+    /// A headset never read has none, so its settings stay hidden, as it isn't known which ones it has.
+    /// </summary>
+    public Dictionary<string, JabraSoundSettings> JabraLastSoundSettings { get; set; } = [];
 
     /// <summary>How see-through the window is, in percent: 0 is solid, and 100 is the most allowed, so it's never fully see-through.</summary>
     public int Transparency { get; set; } = WindowBackdrop.DefaultTransparency;

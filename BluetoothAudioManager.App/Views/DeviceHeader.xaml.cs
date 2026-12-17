@@ -205,7 +205,8 @@ public partial class DeviceHeader : UserControl
         ConnectButton.Content = connected ? "Disconnect" : "Connect";
         ConnectButton.IsEnabled = _busyMessage is null && paired;
         ReconnectButton.IsEnabled = _busyMessage is null && connected;
-        SettingsButton.IsEnabled = connected;
+        // The app's own settings, such as the low battery notification, can be changed while the device is off.
+        SettingsButton.IsEnabled = paired;
         MessageText.Text = _busyMessage
             ?? _failureMessage
             ?? _notice

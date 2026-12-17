@@ -5,6 +5,9 @@
         <ResourceDictionary Source="/Resources/Styles.xaml" />
     </UserControl.Resources>
     <StackPanel>
+        <TextBlock x:Name="OfflineNote" Text="Connect the headset to change the dimmed settings" FontSize="12"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                   Margin="0,0,0,12" Visibility="Collapsed" />
         <StackPanel x:Name="ModeArea" Margin="0,0,0,12">
             <TextBlock Text="Sound mode" FontSize="14" />
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0"

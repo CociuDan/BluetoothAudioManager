@@ -9,7 +9,8 @@ namespace BluetoothAudioManager.App.Views;
 
 /// <summary>
 /// A Jabra headset's sound mode, HearThrough level, whether music stops during HearThrough, and sidetone.
-/// Each shows only if the headset has it.
+/// Each shows only if the headset has it. While the headset is off, the ones kept on it are dimmed, with the values last
+/// read from it. Whether music stops is the app's own choice, so it can still be changed.
 /// </summary>
 public partial class JabraSoundSetting : UserControl
 {
@@ -17,6 +18,7 @@ public partial class JabraSoundSetting : UserControl
     private readonly DispatcherTimer _levelTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private JabraSoundMode? _mode;
     private bool _showing;
+    private bool _offline;
 
     public JabraSoundSetting()
     {
@@ -49,6 +51,25 @@ public partial class JabraSoundSetting : UserControl
 
     /// <summary>Whether music stops during HearThrough, as the switch shows it.</summary>
     public bool PauseOnHearThrough => PauseToggle.IsChecked == true;
+
+    /// <summary>Whether the headset is off, so the settings kept on it are dimmed and can't be changed.</summary>
+    public bool Offline
+    {
+        get => _offline;
+        set
+        {
+            _offline = value;
+            OfflineNote.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            ShowMode(_mode);
+        }
+    }
+
+    /// <summary>The settings as shown, with null for the ones the headset doesn't have.</summary>
+    public JabraSoundSettings Current => new(
+        ModeArea.Visibility == Visibility.Visible ? _mode : null,
+        LevelArea.Visibility == Visibility.Visible ? (int)LevelSlider.Value : null,
+        SidetoneArea.Visibility == Visibility.Visible ? SidetoneToggle.IsChecked == true : null,
+        PauseArea.Visibility == Visibility.Visible ? PauseOnHearThrough : null);
 
     /// <summary>Shows the headset's settings, hiding the ones it doesn't have.</summary>
     public void Show(JabraSoundSettings settings)
@@ -120,7 +141,8 @@ public partial class JabraSoundSetting : UserControl
         _levelTimer.Start();
     }
 
-    // The chosen mode is in the accent color. The level and pausing only apply to HearThrough, so they're dimmed in the other modes.
+    // The chosen mode is in the accent color. The level and pausing only apply to HearThrough, so they're dimmed in the
+    // other modes. While the headset is off, the mode, level and sidetone are dimmed too, as only it can change them.
     private void ShowMode(JabraSoundMode? mode)
     {
         _mode = mode;
@@ -128,11 +150,15 @@ public partial class JabraSoundSetting : UserControl
         HearThroughButton.Style = StyleFor(mode == JabraSoundMode.HearThrough);
         OffButton.Style = StyleFor(mode == JabraSoundMode.Off);
 
-        var levelApplies = mode is null or JabraSoundMode.HearThrough;
-        LevelSlider.IsEnabled = levelApplies;
-        LevelArea.Opacity = levelApplies ? 1 : 0.5;
-        PauseToggle.IsEnabled = levelApplies;
-        PauseArea.Opacity = levelApplies ? 1 : 0.5;
+        var hearThrough = mode is null or JabraSoundMode.HearThrough;
+        ModeArea.IsEnabled = !_offline;
+        ModeArea.Opacity = _offline ? 0.5 : 1;
+        LevelSlider.IsEnabled = hearThrough && !_offline;
+        LevelArea.Opacity = hearThrough && !_offline ? 1 : 0.5;
+        PauseToggle.IsEnabled = hearThrough;
+        PauseArea.Opacity = hearThrough ? 1 : 0.5;
+        SidetoneArea.IsEnabled = !_offline;
+        SidetoneArea.Opacity = _offline ? 0.5 : 1;
     }
 
     private void ShowSwitches()

@@ -818,7 +818,7 @@ public partial class MainWindow : Window
         AirPodsLayout.Children.Insert(always ? AirPodsLayout.Children.Count : AirPodsLayout.Children.IndexOf(AirPodsVolume), SettingsPanel);
         SettingsPanel.Height = always ? double.NaN : 172;
         SettingsPanel.Margin = new Thickness(22, always ? 12 : 0, 0, 0);
-        ShowSettings(always && AirPodsHeader.State == DeviceConnectionState.Connected);
+        ShowSettings(always && AirPodsHeader.State != DeviceConnectionState.NotPaired);
         _otherRows.ForEach(row => row.AlwaysShowSettings = always);
 
         // The AirPods row changes height when its settings move, even if they stay closed.
@@ -828,7 +828,7 @@ public partial class MainWindow : Window
     // Settings close when the window hides, so they open again when it shows.
     private void ShowAlwaysShownSettings()
     {
-        if (_settings.AlwaysShowDeviceSettings && AirPodsHeader.State == DeviceConnectionState.Connected)
+        if (_settings.AlwaysShowDeviceSettings && AirPodsHeader.State != DeviceConnectionState.NotPaired)
             ShowSettings(true);
 
         _otherRows.ForEach(row => row.ShowAlwaysShownSettings());
@@ -1148,8 +1148,9 @@ public partial class MainWindow : Window
 
     private void OnAirPodsStateChanged(DeviceConnectionState state)
     {
-        // Settings can only be opened while connected, so they close when the AirPods disconnect.
-        if (state != DeviceConnectionState.Connected)
+        // Ear detection and the low battery notification are the app's own, so the settings stay open while the AirPods
+        // are off. They only close once the AirPods are no longer paired.
+        if (state == DeviceConnectionState.NotPaired)
             ShowSettings(false);
         else if (_settings.AlwaysShowDeviceSettings)
             ShowSettings(true);
