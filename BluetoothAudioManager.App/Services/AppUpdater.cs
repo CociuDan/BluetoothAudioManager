@@ -203,8 +203,16 @@ internal sealed class AppUpdater : IDisposable
         reply is { Length: > LoggedReplyLength } ? $"{reply[..LoggedReplyLength]}…" : reply;
 
     // Each ready version is announced once. A found one is passed on each time, as it only names the tray menu's item.
+    // A version that isn't newer than this app is never offered: just after an update, an updater that hasn't been
+    // replaced yet may still call the version that was just installed ready.
     private void Announce(UpdateStatus status)
     {
+        if (status.Version is { } offered && !Versions.IsNewer(offered, CurrentVersion))
+        {
+            AppLog.Write($"The updater offered version {offered}, which isn't newer than this app, so it wasn't shown.");
+            status = new UpdateStatus(UpdateState.None);
+        }
+
         _readyStatus = status.State == UpdateState.Ready ? status : null;
         if (status is { State: UpdateState.Available, Version: { } available })
             UpdateAvailable?.Invoke(available);
