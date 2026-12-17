@@ -1,6 +1,6 @@
 # BluetoothAudioManager
 
-A Windows tray app for Bluetooth headphones: battery levels, connecting, the system output, volume, AirPods ear detection and Jabra headset settings.
+A Windows tray app for Bluetooth headphones: battery levels, connecting, the system output, volume and more.
 
 ![The window with both devices disconnected](docs/images/1-disconnected.png)
 
