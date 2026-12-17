@@ -52,6 +52,9 @@ internal static class UserCleanup
     {
         DeleteFolder(Path.Combine(profile, "AppData", "Roaming", InstallLayout.DefaultFolderName));
 
+        // The app's log, app.log and app.old.log, or startup.log from before.
+        DeleteFolder(Path.Combine(profile, "AppData", "Local", InstallLayout.DefaultFolderName));
+
         List<string> notificationIds = [];
         using var users = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Registry64);
         using var signedIn = users.OpenSubKey(sid, writable: true);

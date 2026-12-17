@@ -75,7 +75,7 @@ The app asks the updater every minute whether a version is ready. Then a Windows
 
 - the app, the updater service, the downloaded installer, and the settings and log in `C:\ProgramData\BluetoothAudioManager`
 - the shortcuts, the entry in Installed apps, the entry that starts it with Windows for everyone, and the app's keys in the registry
-- for everyone on the PC, including people who aren't signed in: their settings in `%AppData%\BluetoothAudioManager`, their **Start with the System** choice and any entry from an earlier version, and what Windows keeps for the app's notifications
+- for everyone on the PC, including people who aren't signed in: their settings in `%AppData%\BluetoothAudioManager`, the app's log in `%LocalAppData%\BluetoothAudioManager`, their **Start with the System** choice and any entry from an earlier version, and what Windows keeps for the app's notifications
 
 Bluetooth pairings and the sound output stay, as they belong to Windows. Only the app's own files are removed from the install folder, then the folder if it's empty. The uninstaller runs from a temporary copy, which Windows deletes when it next restarts.
 
