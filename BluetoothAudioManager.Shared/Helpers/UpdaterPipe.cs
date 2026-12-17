@@ -129,21 +129,37 @@ public static class UpdaterPipe
     }
 
     /// <summary>Sends one line to the updater and returns its answer, or null if the updater isn't there or doesn't answer in time.</summary>
-    public static async Task<string?> SendAsync(string line, TimeSpan timeout)
+    /// <param name="onProblem">Told why there's no answer, such as the updater not running, for the caller's log.</param>
+    public static async Task<string?> SendAsync(string line, TimeSpan timeout, Action<string>? onProblem = null)
     {
         using var cancel = new CancellationTokenSource(timeout);
+        var step = "connecting to the updater";
         try
         {
             await using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(cancel.Token);
 
+            step = "sending the request";
             using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
             await using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
             await writer.WriteLineAsync(line.AsMemory(), cancel.Token);
-            return await reader.ReadLineAsync(cancel.Token);
+
+            step = "waiting for the answer";
+            var reply = await reader.ReadLineAsync(cancel.Token);
+            if (reply is null)
+                onProblem?.Invoke("the updater closed the connection without answering");
+
+            return reply;
         }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
+            // While connecting, this usually means the updater service isn't running.
+            onProblem?.Invoke($"no answer within {timeout.TotalSeconds:0} s, while {step}");
+            return null;
+        }
+        catch (Exception exception)
+        {
+            onProblem?.Invoke($"failed while {step}: {exception.GetType().Name}: {exception.Message}");
             return null;
         }
     }

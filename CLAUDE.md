@@ -80,6 +80,7 @@ A Windows tray app (C#, WPF, .NET 10) for Bluetooth headphones: battery levels, 
   - The Jabra partner key lives only in `%AppData%\BluetoothAudioManager\settings.json` (`JabraPartnerKey`), never in code or the repository.
   - Tokens never go in the repository or the chat.
   - `UPDATE_TOKEN` stays read-only, and `VARIABLES_TOKEN` is only for CI.
-- **Logs** for checking updates and startup:
-  - `C:\ProgramData\BluetoothAudioManager\updater.log`
-  - `%LocalAppData%\BluetoothAudioManager\startup.log`
+- **Logs** for checking updates and startup, with matching clocks so they can be read side by side:
+  - `C:\ProgramData\BluetoothAudioManager\updater.log`: every request the updater gets (but the regular status question), who sent it, its answer and how long it took, and why it refused to install.
+  - `%LocalAppData%\BluetoothAudioManager\app.log`, then `app.old.log`: startup timing, who runs the app, and every question it asks the updater with the answer, or why there was none.
+- Log through `AppLog` in the app and `UpdaterLog` in the updater. Logging must never throw.

@@ -1,5 +1,8 @@
+using System.Diagnostics;
+using System.Security.Principal;
 using System.Windows;
 using System.Windows.Threading;
+using BluetoothAudioManager.App.Enums;
 using BluetoothAudioManager.App.Services;
 using BluetoothAudioManager.App.Views;
 using BluetoothAudioManager.Shared.Enums;
@@ -46,14 +49,15 @@ public partial class App : Application
         }
 
         var showWindow = !fromWindowsStartup && !e.Args.Contains(StartupRegistration.TrayArgument);
-        StartupLog.Mark(e.Args.Contains(InstallLayout.UpdatedArgument) ? "Started after an update" : "Started");
+        AppLog.Mark(e.Args.Contains(InstallLayout.UpdatedArgument) ? "Started after an update" : "Started");
         // A downloaded update only installs when someone clicks Update now, never by itself as the app starts.
         _updater = new AppUpdater();
+        LogWhoIsRunning();
 
-        StartupLog.Mark("Asked the updater");
+        AppLog.Mark("Asked the updater");
         _window = new MainWindow();
-        StartupLog.Mark("Window made");
-        _window.ContentRendered += (_, _) => StartupLog.Mark("Window shown");
+        AppLog.Mark("Window made");
+        _window.ContentRendered += (_, _) => AppLog.Mark("Window shown");
         _window.UseUpdater(_updater);
         _trayIcon = new TrayIcon(_window.Toggle, ExitApp, InstallUpdate, CheckForUpdates, _updater.CurrentVersion);
         _updateNotification = new UpdateNotification(InstallUpdate, _window.ShowAndFocus);
@@ -64,7 +68,7 @@ public partial class App : Application
         _updater.UpdateReady += OnUpdateReady;
         _updater.UpdateAvailable += version => _trayIcon.ShowAvailable(version);
         _window.StartMonitoring();
-        StartupLog.Mark("Devices watched");
+        AppLog.Mark("Devices watched");
         _showRequestWait = ThreadPool.RegisterWaitForSingleObject(
             _showRequest,
             (_, _) => Dispatcher.BeginInvoke(() => _window.ShowAndFocus()),
@@ -76,7 +80,7 @@ public partial class App : Application
             _window.ShowAndFocus();
 
         _updater.Start();
-        StartupLog.Mark("Ready in the tray");
+        AppLog.Mark("Ready in the tray");
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
@@ -112,7 +116,7 @@ public partial class App : Application
     {
         _trayIcon?.HideUpdate();
         if (_updater is not null && !await _updater.DismissAsync(version))
-            StartupLog.Write($"The updater didn't confirm dismissing version {version}.");
+            AppLog.Write($"The updater didn't confirm dismissing version {version}.");
     }
 
     private void CheckForUpdates() => CheckForUpdatesAsync().Forget();
@@ -157,6 +161,7 @@ public partial class App : Application
         {
             if (_updateWait is null)
             {
+                AppLog.Write("Update now chosen, but it waits until ear detection resumes the media it paused.");
                 _updateWait = new DispatcherTimer { Interval = PausedMediaCheck };
                 _updateWait.Tick += (_, _) => InstallUpdate();
                 _updateWait.Start();
@@ -169,25 +174,54 @@ public partial class App : Application
         _updateWait = null;
         _installing = true;
 
-        StartupLog.Write("Update now chosen.");
+        AppLog.Write($"Update now chosen. The updater has {_updater.ReadyVersion ?? "no version"} ready, as far as the app knows.");
 
         // A version only found by a check, such as from the tray menu's Install item, is got ready first.
         if (_updater.ReadyVersion is null && (await _updater.PrepareAsync()).State != UpdateState.Ready)
         {
+            AppLog.Write("The new version couldn't be got ready, so it wasn't installed.");
             _installing = false;
             _trayIcon?.ShowInformation("Couldn't update", "The new version couldn't be downloaded. Check your internet connection and try again later.");
             return;
         }
 
-        if (await _updater.InstallAsync(_window.IsVisible))
+        var outcome = await _updater.InstallAsync(_window.IsVisible);
+        if (outcome == InstallOutcome.Started)
         {
-            StartupLog.Write("The updater took the update, so the app closes.");
+            AppLog.Write("The updater took the update, so the app closes.");
             ExitApp();
             return;
         }
 
         _installing = false;
-        _trayIcon?.ShowInformation("Couldn't update", "The updater didn't respond. Try again in a moment.");
+        if (outcome == InstallOutcome.NoAnswer)
+        {
+            AppLog.Write("The updater didn't answer the install request, so the app stays open.");
+            _trayIcon?.ShowInformation("Couldn't update", "The updater didn't respond. Try again in a moment.");
+        }
+        else
+        {
+            AppLog.Write("The updater refused the install request. Its log, updater.log, says why.");
+            _trayIcon?.ShowInformation("Couldn't update", "The update couldn't start. Try again in a moment.");
+        }
+    }
+
+    // Who runs the app and from where decide what the updater lets it do, such as installing only for the installed
+    // app, so they're noted each time it starts.
+    private void LogWhoIsRunning()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            using var process = Process.GetCurrentProcess();
+            AppLog.Write($"Version {_updater?.CurrentVersion ?? "not installed"}, from {Environment.ProcessPath}, as {identity.Name}"
+                + $"{(elevated ? ", as administrator" : "")}, in session {process.SessionId}.");
+        }
+        catch (Exception exception)
+        {
+            AppLog.Write($"Couldn't note who runs the app: {exception.Message}");
+        }
     }
 
     private void ExitApp()

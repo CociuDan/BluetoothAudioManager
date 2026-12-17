@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -80,29 +81,30 @@ internal static class PipeServer
                 await writer.WriteLineAsync(reply.AsMemory(), stop);
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // The app gave up waiting or closed: nothing to answer.
+            // Usually the app gave up waiting or closed, which the log shows next to the request it made.
+            UpdaterLog.Write($"Couldn't answer a request: {exception.GetType().Name}: {exception.Message}");
         }
     }
 
     private static PipeClient IdentifyClient(NamedPipeServerStream pipe)
     {
-        if (!NativeMethods.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var processId)
-            || !NativeMethods.ProcessIdToSessionId(processId, out var sessionId))
-            return new PipeClient(uint.MaxValue, null);
+        if (!NativeMethods.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var processId))
+            return new PipeClient(uint.MaxValue, null, Problem: $"Windows didn't say which process it is, error {Marshal.GetLastWin32Error()}");
 
-        string? path = null;
+        if (!NativeMethods.ProcessIdToSessionId(processId, out var sessionId))
+            return new PipeClient(uint.MaxValue, null, processId, $"Windows didn't say its session, error {Marshal.GetLastWin32Error()}");
+
         try
         {
             using var process = Process.GetProcessById((int)processId);
-            path = process.MainModule?.FileName;
+            return new PipeClient(sessionId, process.MainModule?.FileName, processId);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // Unknown programs can still ask for the status.
+            // Unknown programs can still ask for the status, but not install.
+            return new PipeClient(sessionId, null, processId, $"its program file couldn't be read: {exception.Message}");
         }
-
-        return new PipeClient(sessionId, path);
     }
 }

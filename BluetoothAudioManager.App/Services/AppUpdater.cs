@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Windows.Threading;
+using BluetoothAudioManager.App.Enums;
 using BluetoothAudioManager.Shared.Enums;
+using BluetoothAudioManager.Shared.Extensions;
 using BluetoothAudioManager.Shared.Helpers;
 using BluetoothAudioManager.Shared.Models;
 
@@ -12,8 +15,15 @@ namespace BluetoothAudioManager.App.Services;
 /// </summary>
 internal sealed class AppUpdater : IDisposable
 {
+    // Answers longer than this, such as release notes, are cut short in the log.
+    private const int LoggedReplyLength = 80;
+
     private static readonly TimeSpan AskEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan QuickTimeout = TimeSpan.FromSeconds(3);
+
+    // The updater checks the downloaded installer before it answers, and gets the version ready again first if it
+    // restarted since, so this can take as long as preparing.
+    private static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(10);
 
     // Only asks GitHub, so it answers quickly.
     private static readonly TimeSpan FindTimeout = TimeSpan.FromMinutes(1);
@@ -27,11 +37,12 @@ internal sealed class AppUpdater : IDisposable
 
     private readonly DispatcherTimer _timer = new() { Interval = AskEvery };
     private string? _announced;
+    private string? _lastStatusOutcome;
     private UpdateStatus? _readyStatus;
 
     public AppUpdater()
     {
-        _timer.Tick += (_, _) => _ = AnnounceStatusAsync();
+        _timer.Tick += (_, _) => AnnounceStatusAsync().Forget();
     }
 
     /// <summary>Raised with the new version once the updater has it downloaded and ready to install.</summary>
@@ -60,7 +71,7 @@ internal sealed class AppUpdater : IDisposable
             return;
 
         _timer.Start();
-        _ = AnnounceStatusAsync();
+        AnnounceStatusAsync().Forget();
     }
 
     /// <summary>
@@ -70,7 +81,7 @@ internal sealed class AppUpdater : IDisposable
     /// </summary>
     public async Task<UpdateStatus> FindAsync()
     {
-        var status = UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.FindCommand, FindTimeout));
+        var status = UpdaterPipe.Parse(await SendAsync(UpdaterPipe.FindCommand, FindTimeout));
         _announced = null;
         Announce(status);
         return status;
@@ -82,7 +93,7 @@ internal sealed class AppUpdater : IDisposable
     /// </summary>
     public async Task<UpdateStatus> PrepareAsync()
     {
-        var status = UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.PrepareCommand, PrepareTimeout));
+        var status = UpdaterPipe.Parse(await SendAsync(UpdaterPipe.PrepareCommand, PrepareTimeout));
         Announce(status);
         return status;
     }
@@ -95,7 +106,7 @@ internal sealed class AppUpdater : IDisposable
     {
         _readyStatus = null;
         var dismissed = IsInstalled
-            && await UpdaterPipe.SendAsync($"{UpdaterPipe.DismissCommand} {version}", DismissTimeout) == UpdaterPipe.OkReply;
+            && await SendAsync($"{UpdaterPipe.DismissCommand} {version}", DismissTimeout) == UpdaterPipe.OkReply;
         if (!dismissed)
             _announced = null;
 
@@ -118,7 +129,7 @@ internal sealed class AppUpdater : IDisposable
         if (_readyStatus is { State: UpdateState.Ready, Version: { } version, Notes: { } notes })
             return (version, notes);
 
-        var reply = await UpdaterPipe.SendAsync(UpdaterPipe.ReleaseNotesCommand, ReleaseNotesTimeout);
+        var reply = await SendAsync(UpdaterPipe.ReleaseNotesCommand, ReleaseNotesTimeout);
         return UpdaterPipe.ParseReleaseNotes(reply);
     }
 
@@ -127,10 +138,15 @@ internal sealed class AppUpdater : IDisposable
     /// so the caller closes the app straight after this returns true.
     /// </summary>
     /// <param name="showWindow">Whether the window opens again, as it was showing.</param>
-    public async Task<bool> InstallAsync(bool showWindow)
+    public async Task<InstallOutcome> InstallAsync(bool showWindow)
     {
         var command = showWindow ? $"{UpdaterPipe.InstallCommand} {UpdaterPipe.ShowWindowOption}" : UpdaterPipe.InstallCommand;
-        return await UpdaterPipe.SendAsync(command, QuickTimeout) == UpdaterPipe.OkReply;
+        return await SendAsync(command, InstallTimeout) switch
+        {
+            UpdaterPipe.OkReply => InstallOutcome.Started,
+            null => InstallOutcome.NoAnswer,
+            _ => InstallOutcome.Refused,
+        };
     }
 
     /// <summary>Whether the updater checks for updates by itself, or null if it can't be asked, such as in a build that wasn't installed.</summary>
@@ -139,7 +155,7 @@ internal sealed class AppUpdater : IDisposable
         if (!IsInstalled)
             return null;
 
-        return await UpdaterPipe.SendAsync(UpdaterPipe.AutomaticCommand, QuickTimeout) switch
+        return await SendAsync(UpdaterPipe.AutomaticCommand, QuickTimeout) switch
         {
             UpdaterPipe.OnOption => true,
             UpdaterPipe.OffOption => false,
@@ -151,13 +167,40 @@ internal sealed class AppUpdater : IDisposable
     public async Task<bool> SetAutomaticAsync(bool on)
     {
         var command = $"{UpdaterPipe.AutomaticCommand} {(on ? UpdaterPipe.OnOption : UpdaterPipe.OffOption)}";
-        return await UpdaterPipe.SendAsync(command, QuickTimeout) == UpdaterPipe.OkReply;
+        return await SendAsync(command, QuickTimeout) == UpdaterPipe.OkReply;
     }
 
-    private static async Task<UpdateStatus> StatusAsync() =>
-        UpdaterPipe.Parse(await UpdaterPipe.SendAsync(UpdaterPipe.StatusCommand, QuickTimeout));
+    private async Task<UpdateStatus> StatusAsync() =>
+        UpdaterPipe.Parse(await SendAsync(UpdaterPipe.StatusCommand, QuickTimeout));
 
     private async Task AnnounceStatusAsync() => Announce(await StatusAsync());
+
+    // Every question is logged with its answer and how long it took, apart from the regular status question while its
+    // answer, or why there was none, stays the same, which would only fill the log.
+    private async Task<string?> SendAsync(string command, TimeSpan timeout)
+    {
+        var timer = Stopwatch.StartNew();
+        string? problem = null;
+        var reply = await UpdaterPipe.SendAsync(command, timeout, found => problem = found);
+
+        var isStatus = command == UpdaterPipe.StatusCommand;
+        var outcome = problem ?? reply;
+        var unchangedStatus = isStatus && outcome == _lastStatusOutcome;
+        if (isStatus)
+            _lastStatusOutcome = outcome;
+
+        if (!unchangedStatus)
+        {
+            AppLog.Write(problem is null
+                ? $"Asked the updater \"{command}\": it answered \"{Shorten(reply)}\" in {timer.ElapsedMilliseconds} ms."
+                : $"Asked the updater \"{command}\": {problem}, after {timer.ElapsedMilliseconds} ms.");
+        }
+
+        return reply;
+    }
+
+    private static string? Shorten(string? reply) =>
+        reply is { Length: > LoggedReplyLength } ? $"{reply[..LoggedReplyLength]}…" : reply;
 
     // Each ready version is announced once. A found one is passed on each time, as it only names the tray menu's item.
     private void Announce(UpdateStatus status)

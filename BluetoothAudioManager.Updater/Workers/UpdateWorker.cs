@@ -18,6 +18,9 @@ public sealed class UpdateWorker : BackgroundService
 {
     private const int MoveAttempts = 20;
 
+    // Answers longer than this, such as release notes, are cut short in the log.
+    private const int LoggedReplyLength = 80;
+
     private static readonly TimeSpan AppCloseCheckEvery = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan MoveRetryEvery = TimeSpan.FromMilliseconds(250);
 
@@ -59,7 +62,32 @@ public sealed class UpdateWorker : BackgroundService
             ? Path.Combine(InstallLayout.UpdateFolder(installFolder), InstallLayout.SetupFileName)
             : null;
 
+    // Every request but the regular status question is logged with who asked, the answer and how long it took. A failure
+    // is logged and answered as one, rather than leaving the app without an answer.
     private async Task<string> HandleAsync(string line, PipeClient client, CancellationToken stop)
+    {
+        var timer = Stopwatch.StartNew();
+        string reply;
+        try
+        {
+            reply = await AnswerAsync(line, client, stop);
+        }
+        catch (Exception exception) when (!stop.IsCancellationRequested)
+        {
+            UpdaterLog.Write($"Answering \"{line}\" failed: {exception}");
+            reply = UpdaterPipe.Format(new UpdateStatus(UpdateState.Failed));
+        }
+
+        if (line != UpdaterPipe.StatusCommand)
+        {
+            var shown = reply.Length > LoggedReplyLength ? $"{reply[..LoggedReplyLength]}…" : reply;
+            UpdaterLog.Write($"Asked \"{line}\" by {client.Description}: answered \"{shown}\" in {timer.ElapsedMilliseconds} ms.");
+        }
+
+        return reply;
+    }
+
+    private async Task<string> AnswerAsync(string line, PipeClient client, CancellationToken stop)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         switch (parts)
@@ -315,32 +343,59 @@ public sealed class UpdateWorker : BackgroundService
     }
 
     /// <summary>
-    /// Updates, if a version is ready and the installed app is the one asking. With the new app already unpacked, this
-    /// service waits for the app to close, swaps the app's folder for it, opens the app for the person who asked, and
-    /// leaves the installer to replace the updater in the background. Otherwise the installer does it all.
+    /// Updates, if the installed app is the one asking. With the new app already unpacked, this service waits for the
+    /// app to close, swaps the app's folder for it, opens the app for the person who asked, and leaves the installer to
+    /// replace the updater in the background. Otherwise the installer does it all. If nothing is ready, such as after
+    /// this service restarted, the latest version is got ready first. Each reason not to install is logged.
     /// </summary>
     private async Task<bool> StartInstallAsync(PipeClient client, bool showWindow, CancellationToken stop)
     {
-        if (_ready is not { } ready
-            || SetupPath is not { } path
-            || InstallLayout.InstallFolder is not { } installFolder
-            || !IsInstalledApp(client, installFolder)
-            || Interlocked.Exchange(ref _installing, 1) == 1)
+        if (InstallLayout.InstallFolder is not { } installFolder || SetupPath is not { } path)
+        {
+            UpdaterLog.Write("Didn't install: the install folder isn't recorded, so the app doesn't look installed.");
             return false;
+        }
+
+        if (!IsInstalledApp(client, installFolder))
+        {
+            var expected = Path.Combine(InstallLayout.AppFolder(installFolder), InstallLayout.AppExeName);
+            UpdaterLog.Write($"Didn't install: only {expected} may ask, and this was {client.Description}.");
+            return false;
+        }
+
+        if (Interlocked.Exchange(ref _installing, 1) == 1)
+        {
+            UpdaterLog.Write("Didn't install again: an install is already under way.");
+            return false;
+        }
 
         var handedOver = false;
         try
         {
+            if (_ready is null)
+            {
+                UpdaterLog.Write($"Asked to install with nothing ready (status {UpdaterPipe.Format(_status)}), so the latest version is got ready first.");
+                await CheckAsync(askedByApp: true, stop);
+            }
+
+            if (_ready is not { } ready)
+            {
+                UpdaterLog.Write($"Didn't install: no version could be got ready (status {UpdaterPipe.Format(_status)}).");
+                return false;
+            }
+
             // Checked again just before it runs with administrator rights.
+            var timer = Stopwatch.StartNew();
             if (!await GitHubReleases.MatchesAsync(path, ready.Sha256, stop))
             {
-                UpdaterLog.Write($"The downloaded {ready.Version} installer changed, so it wasn't run.");
+                UpdaterLog.Write($"Didn't install: the downloaded {ready.Version} installer changed, so it wasn't run.");
                 _status = new UpdateStatus(UpdateState.None);
                 _ready = null;
                 return false;
             }
 
-            UpdaterLog.Write($"Installing version {ready.Version}, asked from session {client.SessionId}.");
+            UpdaterLog.Write($"The {ready.Version} installer matches its checksum, checked in {timer.ElapsedMilliseconds} ms.");
+            UpdaterLog.Write($"Installing version {ready.Version}, asked by {client.Description}.");
 
             if (InstallLayout.StagedVersion(installFolder) == ready.Version)
             {
@@ -350,12 +405,13 @@ public sealed class UpdateWorker : BackgroundService
                 return true;
             }
 
+            UpdaterLog.Write($"Version {ready.Version} isn't unpacked beside the app, so the installer does the whole update.");
             StartFullUpdate(path, client.SessionId, showWindow);
             return true;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!stop.IsCancellationRequested)
         {
-            UpdaterLog.Write($"Couldn't start installing version {ready.Version}: {exception.Message}");
+            UpdaterLog.Write($"Couldn't start installing: {exception}");
             return false;
         }
         finally
@@ -523,10 +579,12 @@ public sealed class UpdateWorker : BackgroundService
     }
 
     // Only the installed app may ask for an install or change a setting, not any program that finds the pipe.
+    // Compared as full paths, so the same file written differently, such as with "..", still matches.
     private static bool IsInstalledApp(PipeClient client, string installFolder) =>
-        string.Equals(
-            client.ExecutablePath,
-            Path.Combine(InstallLayout.AppFolder(installFolder), InstallLayout.AppExeName),
+        client.ExecutablePath is { } path
+        && string.Equals(
+            Path.GetFullPath(path),
+            Path.GetFullPath(Path.Combine(InstallLayout.AppFolder(installFolder), InstallLayout.AppExeName)),
             StringComparison.OrdinalIgnoreCase);
 
     // Hidden, and only administrators and Windows may change it, as what's in it runs with administrator rights.
