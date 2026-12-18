@@ -9,8 +9,8 @@
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
                    Margin="0,0,0,12" Visibility="Collapsed" />
         <StackPanel x:Name="ModeArea" Margin="0,0,0,12">
-            <TextBlock Text="Sound mode" FontSize="14" />
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+            <TextBlock x:Name="ModeTitle" Text="Sound mode" FontSize="14" />
+            <StackPanel x:Name="ModeButtons" Orientation="Horizontal" Margin="0,8,0,0"
                         AutomationProperties.Name="Sound mode">
                 <Button x:Name="AncButton" Content="ANC" Height="26" Padding="12,0" FontSize="13" Margin="0,0,6,0"
                         Style="{StaticResource FlatButtonStyle}" Click="AncButton_Click" />
@@ -20,14 +20,24 @@
                         Style="{StaticResource FlatButtonStyle}" Click="OffButton_Click" />
             </StackPanel>
         </StackPanel>
-        <StackPanel x:Name="LevelArea" Margin="0,0,0,12">
-            <TextBlock Text="HearThrough level" FontSize="14" />
-            <Slider x:Name="LevelSlider" Margin="0,6,0,0" Minimum="-12" Maximum="6"
+        <!-- The name, slider and labels under each other, or in compact mode the name and slider side by side. -->
+        <Grid x:Name="LevelArea" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="LevelTitle" Text="HearThrough level" FontSize="14" VerticalAlignment="Center" />
+            <Slider x:Name="LevelSlider" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" VerticalAlignment="Center" Minimum="-12" Maximum="6"
                     TickFrequency="1" IsSnapToTickEnabled="True"
                     PreviewMouseWheel="LevelSlider_PreviewMouseWheel"
                     AutomationProperties.Name="HearThrough level" />
             <!-- Default sits two thirds of the way along, where the headset's own default level is. -->
-            <Grid x:Name="LevelLabels" SizeChanged="LevelLabels_SizeChanged">
+            <Grid x:Name="LevelLabels" Grid.Row="2" Grid.ColumnSpan="2" SizeChanged="LevelLabels_SizeChanged">
                 <TextBlock Text="Lowest" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            HorizontalAlignment="Left" />
                 <TextBlock x:Name="DefaultLabel" Text="Default" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -35,14 +45,14 @@
                 <TextBlock Text="Highest" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            HorizontalAlignment="Right" />
             </Grid>
-        </StackPanel>
+        </Grid>
         <Grid x:Name="PauseArea" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Pause on HearThrough" FontSize="14" />
+            <TextBlock x:Name="PauseTitle" Text="Pause on HearThrough" FontSize="14" VerticalAlignment="Center" />
             <TextBlock x:Name="PauseText" Grid.Column="1" Text="Off" FontSize="12" Margin="0,0,8,0"
                        VerticalAlignment="Center" />
             <ToggleButton x:Name="PauseToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
@@ -55,7 +65,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Sidetone" FontSize="14" />
+            <TextBlock x:Name="SidetoneTitle" Text="Sidetone" FontSize="14" VerticalAlignment="Center" />
             <TextBlock x:Name="SidetoneText" Grid.Column="1" Text="Off" FontSize="12" Margin="0,0,8,0"
                        VerticalAlignment="Center" />
             <ToggleButton x:Name="SidetoneToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"

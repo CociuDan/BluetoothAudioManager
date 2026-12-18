@@ -36,7 +36,8 @@
                           AutomationProperties.Name="Blue icon when connected" />
         </Grid>
 
-        <Grid Margin="0,20,0,0">
+        <!-- Dimmed while Compact mode is on, as that always shows them too. -->
+        <Grid x:Name="AlwaysShowSettingsRow" Margin="0,20,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -47,6 +48,19 @@
             <ToggleButton x:Name="AlwaysShowSettingsToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
                           VerticalAlignment="Center" Click="AlwaysShowSettingsToggle_Click"
                           AutomationProperties.Name="Always show device settings" />
+        </Grid>
+
+        <Grid Margin="0,20,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Compact mode" FontSize="14" />
+            <TextBlock x:Name="CompactModeText" Grid.Column="1" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <ToggleButton x:Name="CompactModeToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
+                          VerticalAlignment="Center" Click="CompactModeToggle_Click"
+                          AutomationProperties.Name="Compact mode" />
         </Grid>
 
         <Grid Margin="0,20,0,0">

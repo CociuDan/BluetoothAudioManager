@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using BluetoothAudioManager.App.Enums;
 using BluetoothAudioManager.App.Services;
 using BluetoothAudioManager.Core.Models;
 
@@ -78,6 +80,16 @@ public sealed class AppSettings
 
     /// <summary>Whether every device shows its settings under it all the time, with no settings button, so they take no clicks.</summary>
     public bool AlwaysShowDeviceSettings { get; set; }
+
+    /// <summary>Whether devices show smaller pictures with their settings beside them, and AirPods without their case's picture. Off by default.</summary>
+    public bool CompactMode { get; set; }
+
+    /// <summary>Where each device's settings show. Compact mode wins, as it always shows them too.</summary>
+    [JsonIgnore]
+    public DeviceSettingsLayout SettingsLayout =>
+        CompactMode ? DeviceSettingsLayout.Beside
+        : AlwaysShowDeviceSettings ? DeviceSettingsLayout.Below
+        : DeviceSettingsLayout.BehindButton;
 
     /// <summary>
     /// The partner key Jabra gives registered developers, which its kit needs to read Jabra headsets' battery levels.

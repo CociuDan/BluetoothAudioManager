@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using BluetoothAudioManager.App.Enums;
 using BluetoothAudioManager.App.Helpers;
 using BluetoothAudioManager.App.Models;
 using BluetoothAudioManager.App.Services;
@@ -72,6 +73,9 @@ public partial class MainWindow : Window
     private bool _placed;
     private double _smallestHeight;
     private double _allDevicesHeight;
+
+    // The devices' layout changed on the Settings page, which covers them, so the window is sized once they show again.
+    private bool _layoutNeedsRoom;
     private DateTimeOffset _lastHiddenByClickAway;
     private bool _closeAllowed;
     private bool? _trayIconBlue;
@@ -157,7 +161,8 @@ public partial class MainWindow : Window
         AppSettingsView.ThemeChanged += () => _otherRows.ForEach(row => row.ShowCurrentPicture());
         AppSettingsView.RememberPositionChanged += OnRememberPositionChanged;
         AppSettingsView.BlueIconChanged += UpdateTrayIcon;
-        AppSettingsView.AlwaysShowSettingsChanged += ApplyAlwaysShowSettings;
+        AppSettingsView.AlwaysShowSettingsChanged += OnSettingsLayoutChanged;
+        AppSettingsView.CompactModeChanged += OnSettingsLayoutChanged;
         AppSettingsView.UpdateClicked += () => UpdateClicked?.Invoke();
         // While a device is dragged, the area holding the devices has the mouse, so these follow it to the drop.
         AirPodsHeader.DragStarted += () => StartDrag(AirPodsSection);
@@ -186,12 +191,13 @@ public partial class MainWindow : Window
                 RefreshDevicesAsync().Forget();
                 Refresh();
                 ShowAlwaysShownSettings();
+                SizeToNewLayout();
             }
         };
         ShowEarDetectionSetting();
         AirPodsLowBattery.Show(_settings.LowBatteryEnabled, _settings.LowBatteryLevel);
         AirPodsLowBattery.Changed += OnAirPodsLowBatteryChanged;
-        ApplyAlwaysShowSettings();
+        ApplySettingsLayout();
 
         Deactivated += (_, _) => OnClickedAway();
         Closing += (_, e) =>
@@ -372,7 +378,7 @@ public partial class MainWindow : Window
             row.DragStarted += () => StartDrag(row);
             row.ConnectionChanged += UpdateTrayIcon;
             row.SettingsResized += () => FitToRows(row);
-            row.AlwaysShowSettings = _settings.AlwaysShowDeviceSettings;
+            row.SettingsLayout = _settings.SettingsLayout;
             _otherRows.Add(row);
             DevicesPanel.Children.Add(row);
         }
@@ -723,11 +729,11 @@ public partial class MainWindow : Window
         var fittedAll = Height >= _allDevicesHeight - 1;
         var rows = VisibleRows();
         _allDevicesHeight = HeightOfRows(rows, rows.Count);
-        ResizeTo(fittedAll && _settings.AlwaysShowDeviceSettings ? _allDevicesHeight : Height);
+        ResizeTo(fittedAll && SettingsAlwaysShown ? _allDevicesHeight : Height);
         KeepPlace(wasInCorner, bottom);
 
         // Waits for the new layout, so the row is scrolled to where it ends up.
-        if (row is HeadphoneRow { SettingsOpen: true } openRow && !_settings.AlwaysShowDeviceSettings)
+        if (row is HeadphoneRow { SettingsOpen: true } openRow && !SettingsAlwaysShown)
             Dispatcher.BeginInvoke(() => openRow.BringIntoView(), DispatcherPriority.Loaded);
     }
 
@@ -795,10 +801,10 @@ public partial class MainWindow : Window
 
     private void ToggleSettings() => ShowSettings(SettingsPanel.Visibility != Visibility.Visible);
 
-    // With settings always shown, they sit under the volume and the pictures stay, so the AirPods row changes height.
+    // With settings always shown, the pictures and volume stay, so the AirPods row can change height.
     private void ShowSettings(bool open)
     {
-        var always = _settings.AlwaysShowDeviceSettings;
+        var always = SettingsAlwaysShown;
         var replacesPictures = open && !always;
         var wasOpen = SettingsPanel.Visibility == Visibility.Visible;
         SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
@@ -809,26 +815,90 @@ public partial class MainWindow : Window
             FitToRows(AirPodsSection);
     }
 
-    // Moves every device's settings under its volume, or back in place of its pictures, and opens or closes them to match.
-    private void ApplyAlwaysShowSettings()
+    private bool SettingsAlwaysShown => _settings.SettingsLayout != DeviceSettingsLayout.BehindButton;
+
+    private void OnSettingsLayoutChanged()
     {
-        var always = _settings.AlwaysShowDeviceSettings;
-        AirPodsHeader.ShowSettings = !always;
-        AirPodsLayout.Children.Remove(SettingsPanel);
-        AirPodsLayout.Children.Insert(always ? AirPodsLayout.Children.Count : AirPodsLayout.Children.IndexOf(AirPodsVolume), SettingsPanel);
-        SettingsPanel.Height = always ? double.NaN : 172;
-        SettingsPanel.Margin = new Thickness(22, always ? 12 : 0, 0, 0);
-        ShowSettings(always && AirPodsHeader.State != DeviceConnectionState.NotPaired);
-        _otherRows.ForEach(row => row.AlwaysShowSettings = always);
+        _layoutNeedsRoom = true;
+        ApplySettingsLayout();
+    }
+
+    // Puts every device's settings beside its pictures, under its volume or in place of both, and opens or closes them to match.
+    private void ApplySettingsLayout()
+    {
+        AirPodsHeader.ShowSettings = !SettingsAlwaysShown;
+        ShowAirPodsCompact(_settings.SettingsLayout == DeviceSettingsLayout.Beside);
+        PlaceAirPodsSettings();
+        ShowSettings(SettingsAlwaysShown && AirPodsHeader.State != DeviceConnectionState.NotPaired);
+        _otherRows.ForEach(row => row.SettingsLayout = _settings.SettingsLayout);
 
         // The AirPods row changes height when its settings move, even if they stay closed.
         FitToRows(AirPodsSection);
     }
 
+    // Smaller pods, and the case as a battery level under them instead of a picture, which leaves room for the settings beside them.
+    private void ShowAirPodsCompact(bool compact)
+    {
+        AirPodsHeader.Compact = compact;
+        AirPodsLowBattery.Compact = compact;
+        EarDetectionTitle.FontSize = compact ? 13 : 14;
+        EarDetectionText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+
+        LeftPodPicture.Height = RightPodPicture.Height = compact ? 72 : 96;
+        CasePicture.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        CaseColumn.Width = new GridLength(compact ? 0 : 130);
+        Grid.SetColumn(CaseArea, compact ? 0 : 3);
+        Grid.SetColumnSpan(CaseArea, compact ? 2 : 1);
+        Grid.SetRow(CaseArea, compact ? 1 : 0);
+        CaseArea.Margin = new Thickness(0, compact ? 6 : 0, 0, 0);
+
+        // As wide as both pods' badges together.
+        CaseBattery.BadgeWidth = compact ? 160 : 72;
+        CaseBattery.Label = compact ? "Case" : null;
+        AirPodsParts.Height = compact ? double.NaN : 130;
+        Grid.SetColumnSpan(AirPodsParts, compact ? 1 : 2);
+
+        // The case's level is written again with its new label.
+        Refresh();
+    }
+
+    private void PlaceAirPodsSettings()
+    {
+        ((Panel)SettingsPanel.Parent).Children.Remove(SettingsPanel);
+        switch (_settings.SettingsLayout)
+        {
+            case DeviceSettingsLayout.Beside:
+                AirPodsPictureRow.Children.Add(SettingsPanel);
+                Grid.SetColumn(SettingsPanel, 1);
+                SettingsPanel.Margin = new Thickness(20, 0, 0, 0);
+                break;
+            case DeviceSettingsLayout.Below:
+                AirPodsLayout.Children.Add(SettingsPanel);
+                SettingsPanel.Margin = new Thickness(22, 12, 0, 0);
+                break;
+            default:
+                AirPodsLayout.Children.Insert(AirPodsLayout.Children.IndexOf(AirPodsVolume), SettingsPanel);
+                SettingsPanel.Margin = new Thickness(22, 0, 0, 0);
+                break;
+        }
+
+        SettingsPanel.Height = SettingsAlwaysShown ? double.NaN : 172;
+    }
+
+    // Covered by the Settings page, the devices can't be measured, so this waits until they show.
+    private void SizeToNewLayout()
+    {
+        if (!_layoutNeedsRoom || !IsVisible || DevicesView.Visibility != Visibility.Visible)
+            return;
+
+        _layoutNeedsRoom = false;
+        SizeToDevices();
+    }
+
     // Settings close when the window hides, so they open again when it shows.
     private void ShowAlwaysShownSettings()
     {
-        if (_settings.AlwaysShowDeviceSettings && AirPodsHeader.State != DeviceConnectionState.NotPaired)
+        if (SettingsAlwaysShown && AirPodsHeader.State != DeviceConnectionState.NotPaired)
             ShowSettings(true);
 
         _otherRows.ForEach(row => row.ShowAlwaysShownSettings());
@@ -1014,6 +1084,8 @@ public partial class MainWindow : Window
             if (IsVisible)
                 SizeToDevices();
         }
+
+        SizeToNewLayout();
     }
 
     // The bar shows on the device list only: in Settings, the Updates row offers the same.
@@ -1152,7 +1224,7 @@ public partial class MainWindow : Window
         // are off. They only close once the AirPods are no longer paired.
         if (state == DeviceConnectionState.NotPaired)
             ShowSettings(false);
-        else if (_settings.AlwaysShowDeviceSettings)
+        else if (SettingsAlwaysShown)
             ShowSettings(true);
 
         if (state == DeviceConnectionState.Disconnected)

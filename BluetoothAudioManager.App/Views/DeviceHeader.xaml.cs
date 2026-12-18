@@ -64,6 +64,20 @@ public partial class DeviceHeader : UserControl
         set => SettingsButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Whether messages take a smaller line under the title. Its space stays either way, so nothing moves when one shows.</summary>
+    public bool Compact
+    {
+        set
+        {
+            MessageText.Height = value ? 16 : 20;
+            MessageText.Margin = value ? new Thickness(22, 0, 0, 0) : new Thickness(22, 4, 0, 12);
+            if (value)
+                MessageText.FontSize = 12;
+            else
+                MessageText.ClearValue(TextBlock.FontSizeProperty);
+        }
+    }
+
     /// <summary>A message from the owner, shown when nothing more urgent is.</summary>
     public string? Notice
     {

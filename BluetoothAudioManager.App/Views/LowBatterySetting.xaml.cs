@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
@@ -19,6 +20,17 @@ public partial class LowBatterySetting : UserControl
     /// <summary>Raised with whether alerts are on and the level, when the user changes either.</summary>
     public event Action<bool, int>? Changed;
 
+    /// <summary>Whether it fits beside a device's picture: a shorter name, and no On or Off next to the switch.</summary>
+    public bool Compact
+    {
+        set
+        {
+            TitleText.Text = value ? "Low battery alert" : "Low battery notification";
+            TitleText.FontSize = value ? 13 : 14;
+            StateText.Visibility = AlertAtText.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
     public void Show(bool enabled, int level)
     {
         _showing = true;
@@ -28,7 +40,7 @@ public partial class LowBatterySetting : UserControl
         UpdateDisplay();
     }
 
-    private void Toggle_Click(object sender, System.Windows.RoutedEventArgs e) => OnChanged();
+    private void Toggle_Click(object sender, RoutedEventArgs e) => OnChanged();
 
     private void LevelSlider_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {

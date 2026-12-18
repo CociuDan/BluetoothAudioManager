@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using BluetoothAudioManager.App.Enums;
 using BluetoothAudioManager.App.Helpers;
 using BluetoothAudioManager.App.Models;
 using BluetoothAudioManager.Core.Enums;
@@ -28,7 +29,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
     private readonly bool _isEarbuds;
     private string _title;
     private bool _reportsBattery;
-    private bool _alwaysShowSettings;
+    private DeviceSettingsLayout _settingsLayout;
 
     // Pause on HearThrough was changed while the headset was off, so it's set on the headset once it can be.
     private bool _pausePending;
@@ -102,24 +103,22 @@ public partial class HeadphoneRow : UserControl, IDisposable
 
     public bool IsConnected => Header.State == DeviceConnectionState.Connected;
 
-    /// <summary>Whether the row shows its settings, in place of its pictures and volume or under them.</summary>
+    /// <summary>Whether the row shows its settings, in place of its pictures and volume, under them or beside the pictures.</summary>
     public bool SettingsOpen => SettingsArea.Visibility == Visibility.Visible;
 
     /// <summary>
-    /// Whether the settings always show under the volume, with the pictures kept and no settings button. They show
-    /// whenever the settings button would, connected or not.
+    /// Where the settings show: in place of the pictures and volume, or always, under the volume or beside smaller
+    /// pictures. Always shown, they have no settings button, and show whenever it would, connected or not.
     /// </summary>
-    public bool AlwaysShowSettings
+    public DeviceSettingsLayout SettingsLayout
     {
         set
         {
-            _alwaysShowSettings = value;
-            Header.ShowSettings = CanShowSettings && !value;
-            RowPanel.Children.Remove(SettingsArea);
-            RowPanel.Children.Insert(value ? RowPanel.Children.Count : RowPanel.Children.IndexOf(VolumeControl), SettingsArea);
-            SettingsArea.MinHeight = value ? 0 : 172;
-            SettingsArea.Margin = new Thickness(22, value ? 12 : 0, 0, 0);
-            ShowSettings(value && CanShowSettings);
+            _settingsLayout = value;
+            Header.ShowSettings = CanShowSettings && !SettingsAlwaysShown;
+            ShowCompact(value == DeviceSettingsLayout.Beside);
+            PlaceSettings();
+            ShowSettings(SettingsAlwaysShown && CanShowSettings);
         }
     }
 
@@ -162,6 +161,8 @@ public partial class HeadphoneRow : UserControl, IDisposable
     // before, so they show even when it's off from the start.
     private bool CanShowSettings => _reportsBattery || SavedSound is not null;
 
+    private bool SettingsAlwaysShown => _settingsLayout != DeviceSettingsLayout.BehindButton;
+
     private DeviceLowBattery SavedLowBattery =>
         _settings.DeviceLowBattery.GetValueOrDefault(DeviceName) ?? new DeviceLowBattery();
 
@@ -184,12 +185,12 @@ public partial class HeadphoneRow : UserControl, IDisposable
     public void RefreshConnection() => Header.CheckNow();
 
     /// <summary>
-    /// Opens or closes the settings. With them always shown, they sit under the volume and the pictures stay, and opening
+    /// Opens or closes the settings. With them always shown, the pictures and volume stay, and opening
     /// reads the headset's settings again, as when the window shows.
     /// </summary>
     public void ShowSettings(bool open)
     {
-        var replacesPictures = open && !_alwaysShowSettings;
+        var replacesPictures = open && !SettingsAlwaysShown;
         SettingsArea.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         VolumeControl.Visibility = replacesPictures ? Visibility.Collapsed : Visibility.Visible;
         ShowPictures(!replacesPictures);
@@ -205,7 +206,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
     /// <summary>Shows the settings again if they're always shown, such as when the window shows after being hidden.</summary>
     public void ShowAlwaysShownSettings()
     {
-        if (_alwaysShowSettings && CanShowSettings)
+        if (SettingsAlwaysShown && CanShowSettings)
             ShowSettings(true);
     }
 
@@ -239,8 +240,8 @@ public partial class HeadphoneRow : UserControl, IDisposable
         if (!_reportsBattery)
         {
             _reportsBattery = true;
-            Header.ShowSettings = !_alwaysShowSettings;
-            if (_alwaysShowSettings && !SettingsOpen)
+            Header.ShowSettings = !SettingsAlwaysShown;
+            if (SettingsAlwaysShown && !SettingsOpen)
                 ShowSettings(true);
 
             // The badge's space is kept from the start, so showing it doesn't change the row's height.
@@ -356,6 +357,46 @@ public partial class HeadphoneRow : UserControl, IDisposable
             await ShowSoundSettingsAsync();
     }
 
+    // Smaller pictures, and no case for earbuds, which leaves room for the settings beside them.
+    private void ShowCompact(bool compact)
+    {
+        Header.Compact = compact;
+        SoundSetting.Compact = compact;
+        BatterySetting.Compact = compact;
+
+        var pictureHeight = compact ? 72 : 96;
+        Picture.Height = LeftBudPicture.Height = RightBudPicture.Height = pictureHeight;
+        BudsRow.Height = new GridLength(pictureHeight + 8);
+        EarbudsArea.Height = pictureHeight + 34;
+        CasePicture.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        CaseColumn.Width = new GridLength(compact ? 0 : 130);
+        Grid.SetColumnSpan(EarbudsArea, compact ? 1 : 2);
+    }
+
+    // Moves the settings to their place: beside the pictures, under the volume, or above it, where they replace the pictures.
+    private void PlaceSettings()
+    {
+        ((Panel)SettingsArea.Parent).Children.Remove(SettingsArea);
+        switch (_settingsLayout)
+        {
+            case DeviceSettingsLayout.Beside:
+                PictureRow.Children.Add(SettingsArea);
+                Grid.SetColumn(SettingsArea, 1);
+                SettingsArea.Margin = new Thickness(20, 0, 0, 0);
+                break;
+            case DeviceSettingsLayout.Below:
+                RowPanel.Children.Add(SettingsArea);
+                SettingsArea.Margin = new Thickness(22, 12, 0, 0);
+                break;
+            default:
+                RowPanel.Children.Insert(RowPanel.Children.IndexOf(VolumeControl), SettingsArea);
+                SettingsArea.Margin = new Thickness(22, 0, 0, 0);
+                break;
+        }
+
+        SettingsArea.MinHeight = SettingsAlwaysShown ? 0 : 172;
+    }
+
     // Shows the earbuds layout or the single picture, whichever this row uses, or neither while settings are open.
     private void ShowPictures(bool show)
     {
@@ -369,7 +410,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
         // They only close once the device is no longer paired.
         if (state == DeviceConnectionState.NotPaired)
             ShowSettings(false);
-        else if (_alwaysShowSettings && CanShowSettings)
+        else if (SettingsAlwaysShown && CanShowSettings)
             ShowSettings(true);
         else if (SettingsOpen)
             ShowSoundSettingsAsync().Forget();

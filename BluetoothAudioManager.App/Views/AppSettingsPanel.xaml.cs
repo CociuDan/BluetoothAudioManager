@@ -60,6 +60,9 @@ public partial class AppSettingsPanel : UserControl
     /// <summary>Raised after Always show device settings is turned on or off.</summary>
     public event Action? AlwaysShowSettingsChanged;
 
+    /// <summary>Raised after Compact mode is turned on or off.</summary>
+    public event Action? CompactModeChanged;
+
     /// <summary>Raised when Restart is clicked, to switch to the ready version.</summary>
     public event Action? UpdateClicked;
 
@@ -71,6 +74,7 @@ public partial class AppSettingsPanel : UserControl
         ThemeBox.SelectedIndex = settings.UseLightTheme ? LightIndex : DarkIndex;
         BlueIconToggle.IsChecked = settings.BlueIconWhenConnected;
         AlwaysShowSettingsToggle.IsChecked = settings.AlwaysShowDeviceSettings;
+        CompactModeToggle.IsChecked = settings.CompactMode;
         StartupToggle.IsChecked = StartupRegistration.IsEnabled;
         RememberPositionToggle.IsChecked = settings.RememberPosition;
         TransparencySlider.Value = WindowBackdrop.ClampTransparency(settings.Transparency);
@@ -323,6 +327,17 @@ public partial class AppSettingsPanel : UserControl
         AlwaysShowSettingsChanged?.Invoke();
     }
 
+    private void CompactModeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settings is null)
+            return;
+
+        _settings.CompactMode = CompactModeToggle.IsChecked == true;
+        _settings.Save();
+        UpdateText();
+        CompactModeChanged?.Invoke();
+    }
+
     private void RememberPositionToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_settings is null)
@@ -356,6 +371,12 @@ public partial class AppSettingsPanel : UserControl
     {
         BlueIconText.Text = BlueIconToggle.IsChecked == true ? "On" : "Off";
         AlwaysShowSettingsText.Text = AlwaysShowSettingsToggle.IsChecked == true ? "On" : "Off";
+
+        var compact = CompactModeToggle.IsChecked == true;
+        CompactModeText.Text = compact ? "On" : "Off";
+        AlwaysShowSettingsRow.IsEnabled = !compact;
+        AlwaysShowSettingsRow.Opacity = compact ? 0.5 : 1;
+
         StartupText.Text = StartupToggle.IsChecked == true ? "On" : "Off";
         RememberPositionText.Text = RememberPositionToggle.IsChecked == true ? "On" : "Off";
         AutomaticUpdatesText.Text = AutomaticUpdatesToggle.IsChecked == true ? "On" : "Off";

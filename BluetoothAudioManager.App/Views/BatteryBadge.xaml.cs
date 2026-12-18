@@ -23,6 +23,12 @@ public partial class BatteryBadge : UserControl
     /// <summary>Text shown before the level, for when one picture covers several batteries.</summary>
     public string? Label { get; set; }
 
+    /// <summary>How wide the badge is. It's 72 unless set, which fits a letter and 100%.</summary>
+    public double BadgeWidth
+    {
+        set => Badge.Width = value;
+    }
+
     public void Show(TrackedBattery battery, DateTimeOffset now)
     {
         if (battery.PercentAt(now) is not { } percent)

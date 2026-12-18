@@ -11,7 +11,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Low battery notification" FontSize="14" />
+            <TextBlock x:Name="TitleText" Text="Low battery notification" FontSize="14" VerticalAlignment="Center" />
             <TextBlock x:Name="StateText" Grid.Column="1" Text="Off" FontSize="12" Margin="0,0,8,0"
                        VerticalAlignment="Center" />
             <ToggleButton x:Name="Toggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
@@ -24,7 +24,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="36" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Alert at" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="AlertAtText" Text="Alert at" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center" />
             <Slider x:Name="LevelSlider" Grid.Column="1" Minimum="10" Maximum="50"
                     TickFrequency="10" IsSnapToTickEnabled="True" VerticalAlignment="Center"
                     PreviewMouseWheel="LevelSlider_PreviewMouseWheel"

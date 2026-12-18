@@ -64,6 +64,29 @@ public partial class JabraSoundSetting : UserControl
         }
     }
 
+    /// <summary>
+    /// Whether the settings fit beside the headset's picture: the modes without a title, the level's slider next to its
+    /// name, and no On or Off next to the switches.
+    /// </summary>
+    public bool Compact
+    {
+        set
+        {
+            var extras = value ? Visibility.Collapsed : Visibility.Visible;
+            ModeTitle.Visibility = LevelLabels.Visibility = PauseText.Visibility = SidetoneText.Visibility = extras;
+            LevelTitle.FontSize = PauseTitle.FontSize = SidetoneTitle.FontSize = value ? 13 : 14;
+            ModeButtons.Margin = new Thickness(0, value ? 0 : 8, 0, 0);
+
+            Grid.SetRow(LevelSlider, value ? 0 : 1);
+            Grid.SetColumn(LevelSlider, value ? 1 : 0);
+            Grid.SetColumnSpan(LevelSlider, value ? 1 : 2);
+            LevelSlider.Margin = value ? new Thickness(10, 0, 0, 0) : new Thickness(0, 6, 0, 0);
+
+            var gap = new Thickness(0, 0, 0, value ? 10 : 12);
+            ModeArea.Margin = LevelArea.Margin = PauseArea.Margin = SidetoneArea.Margin = gap;
+        }
+    }
+
     /// <summary>The settings as shown, with null for the ones the headset doesn't have.</summary>
     public JabraSoundSettings Current => new(
         ModeArea.Visibility == Visibility.Visible ? _mode : null,

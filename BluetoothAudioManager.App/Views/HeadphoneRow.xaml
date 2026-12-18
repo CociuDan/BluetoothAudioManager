@@ -8,38 +8,46 @@
             <Border x:Name="Divider" Height="1" Margin="22,12,0,12" Visibility="Hidden"
                     Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
             <local:DeviceHeader x:Name="Header" />
-            <StackPanel x:Name="PictureArea" Width="96" HorizontalAlignment="Left" Margin="22,0,0,0">
-                <Image x:Name="Picture" Width="96" Height="96"
-                       ToolTip="Headphones" AutomationProperties.Name="Headphones" />
-                <local:BatteryBadge x:Name="Badge" Margin="0,8,0,0" Visibility="Hidden" />
-            </StackPanel>
-            <!--
-                Earbuds are laid out like the AirPods: left bud, right bud, then the case, in the same columns and height.
-                Windows gives one level at most for them, so a single badge sits under the buds.
-            -->
-            <Grid x:Name="EarbudsArea" Height="130" Margin="22,0,0,0" Visibility="Collapsed">
+            <!-- The pictures, with the settings to their right in compact mode. -->
+            <Grid x:Name="PictureRow">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="88" />
-                    <ColumnDefinition Width="88" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="130" />
                 </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="104" />
-                    <RowDefinition Height="26" />
-                </Grid.RowDefinitions>
-                <Image x:Name="LeftBudPicture" Height="96" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                       ToolTip="Left earbud" AutomationProperties.Name="Left earbud" />
-                <Image x:Name="RightBudPicture" Grid.Column="1" Height="96" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                       ToolTip="Right earbud" AutomationProperties.Name="Right earbud" />
-                <Image x:Name="CasePicture" Grid.Column="3" Height="96" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                       ToolTip="Case" AutomationProperties.Name="Case" />
-                <local:BatteryBadge x:Name="EarbudsBadge" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Hidden" />
+                <StackPanel x:Name="PictureArea" Width="96" HorizontalAlignment="Left" Margin="22,0,0,0">
+                    <Image x:Name="Picture" Width="96" Height="96"
+                           ToolTip="Headphones" AutomationProperties.Name="Headphones" />
+                    <local:BatteryBadge x:Name="Badge" Margin="0,8,0,0" Visibility="Hidden" />
+                </StackPanel>
+                <!--
+                    Earbuds are laid out like the AirPods: left bud, right bud, then the case, in the same columns and height.
+                    Windows gives one level at most for them, so a single badge sits under the buds.
+                -->
+                <Grid x:Name="EarbudsArea" Grid.ColumnSpan="2" Height="130" Margin="22,0,0,0" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="CaseColumn" Width="130" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="BudsRow" Height="104" />
+                        <RowDefinition Height="26" />
+                    </Grid.RowDefinitions>
+                    <Image x:Name="LeftBudPicture" Height="96" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                           ToolTip="Left earbud" AutomationProperties.Name="Left earbud" />
+                    <Image x:Name="RightBudPicture" Grid.Column="1" Height="96" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                           ToolTip="Right earbud" AutomationProperties.Name="Right earbud" />
+                    <Image x:Name="CasePicture" Grid.Column="3" Height="96" VerticalAlignment="Top" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                           ToolTip="Case" AutomationProperties.Name="Case" />
+                    <local:BatteryBadge x:Name="EarbudsBadge" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Hidden" />
+                </Grid>
             </Grid>
             <!--
                 Takes the place of the pictures (130) and the volume slider (12 above it, 30 high), so the row keeps its height.
                 A Jabra headset with sound settings shows them first, and the row grows to fit them.
                 With Always show device settings on, it moves under the volume slider instead, and the pictures stay.
+                In compact mode it moves to the right of them.
             -->
             <StackPanel x:Name="SettingsArea" MinHeight="172" Margin="22,0,0,0" Visibility="Collapsed">
                 <local:JabraSoundSetting x:Name="SoundSetting" Visibility="Collapsed" />

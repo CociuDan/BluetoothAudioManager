@@ -217,37 +217,49 @@
                 <Border x:Name="AirPodsDivider" Height="1" Margin="22,12,0,12" Visibility="Hidden"
                         Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
                 <local:DeviceHeader x:Name="AirPodsHeader" Title="AirPods" ShowSettings="True" />
-                <Grid x:Name="AirPodsParts" Height="130" Margin="22,0,0,0">
+                <!-- The pictures, with the settings to their right in compact mode. -->
+                <Grid x:Name="AirPodsPictureRow">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="88" />
-                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="130" />
                     </Grid.ColumnDefinitions>
-                    <!-- Left pod first, then the right pod, then the case. -->
-                    <StackPanel>
-                        <Image x:Name="LeftPodPicture" Source="/Assets/Apple/AirPods4Pod-L.png" Height="96" Margin="0,0,0,8" Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality"
-                               ToolTip="Left pod" AutomationProperties.Name="Left pod" />
-                        <local:BatteryBadge x:Name="LeftBattery" Label="L" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1">
-                        <Image x:Name="RightPodPicture" Source="/Assets/Apple/AirPods4Pod-R.png" Height="96" Margin="0,0,0,8" Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality"
-                               ToolTip="Right pod" AutomationProperties.Name="Right pod" />
-                        <local:BatteryBadge x:Name="RightBattery" Label="R" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="3">
-                        <Image x:Name="CasePicture" Source="/Assets/Apple/AirPods4Case.png" Height="96" Margin="0,0,0,8" Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality"
-                               ToolTip="Case" AutomationProperties.Name="Case" />
-                        <local:BatteryBadge x:Name="CaseBattery" />
-                    </StackPanel>
+                    <Grid x:Name="AirPodsParts" Grid.ColumnSpan="2" Height="130" Margin="22,0,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="CaseColumn" Width="130" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- Left pod first, then the right pod, then the case. In compact mode the case is only a battery level, under the pods. -->
+                        <StackPanel>
+                            <Image x:Name="LeftPodPicture" Source="/Assets/Apple/AirPods4Pod-L.png" Height="96" Margin="0,0,0,8" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   ToolTip="Left pod" AutomationProperties.Name="Left pod" />
+                            <local:BatteryBadge x:Name="LeftBattery" Label="L" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <Image x:Name="RightPodPicture" Source="/Assets/Apple/AirPods4Pod-R.png" Height="96" Margin="0,0,0,8" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   ToolTip="Right pod" AutomationProperties.Name="Right pod" />
+                            <local:BatteryBadge x:Name="RightBattery" Label="R" />
+                        </StackPanel>
+                        <StackPanel x:Name="CaseArea" Grid.Column="3">
+                            <Image x:Name="CasePicture" Source="/Assets/Apple/AirPods4Case.png" Height="96" Margin="0,0,0,8" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   ToolTip="Case" AutomationProperties.Name="Case" />
+                            <local:BatteryBadge x:Name="CaseBattery" />
+                        </StackPanel>
+                    </Grid>
                 </Grid>
 
                 <!--
                     The same height as the pictures (130) and the volume slider (12 above it, 30 high) it replaces, so nothing else moves.
                     With Always show device settings on, it moves under the volume slider instead, and the pictures stay.
+                    In compact mode it moves to the right of them.
                 -->
                 <StackPanel x:Name="SettingsPanel" Visibility="Collapsed" Height="172" Margin="22,0,0,0">
                     <Grid>
@@ -256,7 +268,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Ear detection" FontSize="14" />
+                        <TextBlock x:Name="EarDetectionTitle" Text="Ear detection" FontSize="14" VerticalAlignment="Center" />
                         <TextBlock x:Name="EarDetectionText" Grid.Column="1" Text="Off" FontSize="12" Margin="0,0,8,0"
                                    VerticalAlignment="Center" />
                         <ToggleButton x:Name="EarDetectionToggle" Grid.Column="2" Style="{StaticResource SwitchStyle}"
