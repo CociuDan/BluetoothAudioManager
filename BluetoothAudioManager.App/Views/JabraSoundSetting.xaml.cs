@@ -64,6 +64,10 @@ public partial class JabraSoundSetting : UserControl
         }
     }
 
+    /// <summary>Which parts show, which decides how tall the settings are.</summary>
+    public (Visibility Whole, Visibility Note, Visibility Mode, Visibility Level, Visibility Pause, Visibility Sidetone) Parts =>
+        (Visibility, OfflineNote.Visibility, ModeArea.Visibility, LevelArea.Visibility, PauseArea.Visibility, SidetoneArea.Visibility);
+
     /// <summary>
     /// Whether the settings fit beside the headset's picture: the modes without a title, the level's slider next to its
     /// name, and no On or Off next to the switches.

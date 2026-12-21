@@ -176,8 +176,13 @@ public partial class MainWindow : Window
         {
             if (e.NewValue is false)
             {
-                ShowSettings(false);
-                _otherRows.ForEach(row => row.ShowSettings(false));
+                // Always shown, they stay, so the window opens at its full height instead of growing once they're back.
+                if (!SettingsAlwaysShown)
+                {
+                    ShowSettings(false);
+                    _otherRows.ForEach(row => row.ShowSettings(false));
+                }
+
                 ShowAppSettings(false);
                 ShowListEditor(false);
                 _hiddenCheckTimer.Start();
@@ -702,7 +707,7 @@ public partial class MainWindow : Window
             _smallestHeight = _allDevicesHeight = defaultHeight = NoDevicesHeight + UpdateBarHeight;
         else
         {
-            DevicesPanel.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
+            MeasureDevices();
 
             var rows = VisibleRows();
             _smallestHeight = HeightOfRows(rows, 1);
@@ -726,7 +731,7 @@ public partial class MainWindow : Window
         var wasInCorner = IsInCorner();
         var bottom = Top + Height;
 
-        DevicesPanel.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
+        MeasureDevices();
         var fittedAll = Height >= _allDevicesHeight - 1;
         var rows = VisibleRows();
         _allDevicesHeight = HeightOfRows(rows, rows.Count);
@@ -736,6 +741,14 @@ public partial class MainWindow : Window
         // Waits for the new layout, so the row is scrolled to where it ends up.
         if (row is HeadphoneRow { SettingsOpen: true } openRow && !SettingsAlwaysShown)
             Dispatcher.BeginInvoke(() => openRow.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    // Measuring alone gives back the last size when only something inside a row changed, as WPF passes that on to the row and
+    // the list only when it next lays out the window. So that layout runs first.
+    private void MeasureDevices()
+    {
+        DevicesPanel.UpdateLayout();
+        DevicesPanel.Measure(new Size(Width - WindowEdges, double.PositiveInfinity));
     }
 
     // The window height that shows this many of the rows, measured beforehand.
@@ -899,7 +912,7 @@ public partial class MainWindow : Window
         SizeToDevices();
     }
 
-    // Settings close when the window hides, so they open again when it shows.
+    // Reads the headsets' settings again as the window shows, as their own buttons can change them meanwhile.
     private void ShowAlwaysShownSettings()
     {
         if (SettingsAlwaysShown && AirPodsHeader.State != DeviceConnectionState.NotPaired)

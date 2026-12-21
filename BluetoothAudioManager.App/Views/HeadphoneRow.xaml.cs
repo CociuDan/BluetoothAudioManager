@@ -34,6 +34,9 @@ public partial class HeadphoneRow : UserControl, IDisposable
     // Pause on HearThrough was changed while the headset was off, so it's set on the headset once it can be.
     private bool _pausePending;
 
+    // The sound settings shown are the ones last saved, as the headset has not answered with its own yet.
+    private bool _soundUnread;
+
     /// <param name="picture">Gets the headphones picture for the current theme, shown unless earbud pictures are given.</param>
     /// <param name="earbuds">For earbuds, their buds and case, shown like the AirPods instead of a single picture.</param>
     /// <param name="connection">Follows the device. The row disposes of it.</param>
@@ -197,6 +200,12 @@ public partial class HeadphoneRow : UserControl, IDisposable
         Header.SettingsOpen = replacesPictures;
         if (!open)
             SoundSetting.Visibility = Visibility.Collapsed;
+        else if (SoundSetting.Visibility != Visibility.Visible && SavedSound is not null)
+        {
+            // The values last read show straight away, so the row has its full height while the headset is asked.
+            _soundUnread = true;
+            ShowSound(SavedSound, offline: !IsConnected);
+        }
 
         SettingsResized?.Invoke();
         if (open)
@@ -269,8 +278,8 @@ public partial class HeadphoneRow : UserControl, IDisposable
         var settings = await _jabra.ReadSoundSettingsAsync(_title);
         if (settings is not { HasAny: true })
         {
-            // Not found by Jabra's kit yet, or not a Jabra headset: anything already shown stays until it's found.
-            if (SoundSetting.Visibility != Visibility.Visible)
+            // Not found by Jabra's kit yet, or not a Jabra headset: anything read from it stays until it's found.
+            if (SoundSetting.Visibility != Visibility.Visible || _soundUnread)
                 ShowSound(SavedSound, offline: true);
 
             return;
@@ -288,6 +297,7 @@ public partial class HeadphoneRow : UserControl, IDisposable
         if (settings is { PauseOnHearThrough: null, Mode: not null })
             settings = settings with { PauseOnHearThrough = _settings.JabraPauseOnHearThrough.GetValueOrDefault(DeviceName) };
 
+        _soundUnread = false;
         RememberSound(settings);
 
         // The headset may have disconnected while it was asked.
@@ -314,13 +324,14 @@ public partial class HeadphoneRow : UserControl, IDisposable
         if (offline && settings.Mode is not null && _settings.JabraPauseOnHearThrough.TryGetValue(DeviceName, out var pause))
             settings = settings with { PauseOnHearThrough = pause };
 
+        var before = SoundSetting.Parts;
         SoundSetting.Show(settings);
         SoundSetting.Offline = offline;
-        if (SoundSetting.Visibility == Visibility.Visible)
-            return;
-
         SoundSetting.Visibility = Visibility.Visible;
-        SettingsResized?.Invoke();
+
+        // Only when the height can change, as resizing also scrolls to settings opened with the button.
+        if (SoundSetting.Parts != before)
+            SettingsResized?.Invoke();
     }
 
     // Saved only when they change, as they're read each time the settings open.
