@@ -27,6 +27,7 @@ public sealed class JabraHeadsets : IDisposable
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Lock _lock = new();
+    private readonly HashSet<IDevice> _devices = [];
     private readonly Dictionary<IDevice, JabraHeadsetStatus> _headsets = [];
     private readonly Dictionary<string, IBluetoothDongle> _adapters = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _lastHeadsetNames = new(StringComparer.OrdinalIgnoreCase);
@@ -37,8 +38,23 @@ public sealed class JabraHeadsets : IDisposable
 
     public event Action? Changed;
 
-    /// <summary>Whether the kit started, so it can be trusted to report headsets coming and going.</summary>
-    public bool IsRunning { get; private set; }
+    /// <summary>How many Jabra devices the kit sees now, adapters included.</summary>
+    public int DeviceCount
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _devices.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the kit can be trusted to say which headsets are connected. It starts even without a partner key, so
+    /// starting proves nothing. It's trusted only while it sees a device, which an adapter that's plugged in counts as.
+    /// </summary>
+    public bool CanTellConnections => DeviceCount > 0;
 
     public async Task StartAsync(string partnerKey)
     {
@@ -58,7 +74,6 @@ public sealed class JabraHeadsets : IDisposable
         }
 
         await sdk.Start();
-        IsRunning = true;
         Changed?.Invoke();
     }
 
@@ -270,6 +285,14 @@ public sealed class JabraHeadsets : IDisposable
 
     private async Task OnDeviceAddedAsync(IDevice device, IPropertyFactory properties)
     {
+        lock (_lock)
+        {
+            _devices.Add(device);
+        }
+
+        // Seeing the first device is what makes the kit trusted, so the rows check their connection again.
+        Changed?.Invoke();
+
         // Adapters the kit can control are kept for connecting, and aren't headsets themselves.
         try
         {
@@ -348,6 +371,7 @@ public sealed class JabraHeadsets : IDisposable
     {
         lock (_lock)
         {
+            _devices.Remove(device);
             _headsets.Remove(device);
             _adapters.Remove(device.Name);
         }

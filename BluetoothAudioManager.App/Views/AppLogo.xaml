@@ -4,7 +4,8 @@
              Focusable="False">
     <!--
         The app icon from Assets/AppIcon.svg, drawn for the title bar: a gray speaker with a gap cut around the Bluetooth symbol,
-        and the symbol in the text color, so it shows in both themes. Sized by Width and Height.
+        and the symbol in the text color, so it shows in both themes,
+        or in blue while headphones are connected. Sized by Width and Height.
     -->
     <Viewbox>
         <Canvas Width="24" Height="24">

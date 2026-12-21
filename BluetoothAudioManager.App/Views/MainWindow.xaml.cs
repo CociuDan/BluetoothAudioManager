@@ -79,6 +79,7 @@ public partial class MainWindow : Window
     private DateTimeOffset _lastHiddenByClickAway;
     private bool _closeAllowed;
     private bool? _trayIconBlue;
+    private string? _loggedConnections;
     private string? _airPodsName;
     private string? _readyUpdateVersion;
 
@@ -1204,10 +1205,12 @@ public partial class MainWindow : Window
         {
             // Without a partner key the kit may refuse to start, and Jabra rows then show no battery.
             await _jabra.StartAsync(_settings.JabraPartnerKey ?? "");
+            AppLog.Write($"Jabra's kit started, {(string.IsNullOrWhiteSpace(_settings.JabraPartnerKey) ? "without" : "with")} a partner key.");
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             // The Jabra row still works without the battery level.
+            AppLog.Write($"Jabra's kit didn't start: {exception.Message}");
         }
     }
 
@@ -1248,11 +1251,28 @@ public partial class MainWindow : Window
     {
         var anyConnected = AirPodsHeader.State == DeviceConnectionState.Connected || _otherRows.Any(row => row.IsConnected);
         var blue = _settings.BlueIconWhenConnected && anyConnected;
+        LogConnections(blue);
         if (blue == _trayIconBlue)
             return;
 
         _trayIconBlue = blue;
+        TitleLogo.ShowBlue(blue);
         TrayIconBlueChanged?.Invoke(blue);
+    }
+
+    // Written only when something changes, to tell why the tray icon is the color it is.
+    private void LogConnections(bool blue)
+    {
+        var devices = _otherRows.Select(row => $"{row.DeviceName} {(row.IsConnected ? "connected" : "not connected")}");
+        if (_hasAirPods)
+            devices = devices.Prepend($"AirPods {(AirPodsHeader.State == DeviceConnectionState.Connected ? "connected" : "not connected")}");
+
+        var connections = $"Tray icon {(blue ? "blue" : "white")}: {string.Join(", ", devices)}. Jabra's kit sees {_jabra.DeviceCount} devices.";
+        if (connections == _loggedConnections)
+            return;
+
+        _loggedConnections = connections;
+        AppLog.Write(connections);
     }
 
     private void StartScanning()

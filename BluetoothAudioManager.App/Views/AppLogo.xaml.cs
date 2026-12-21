@@ -1,5 +1,7 @@
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using BluetoothAudioManager.App.Services;
 
 namespace BluetoothAudioManager.App.Views;
 
@@ -41,6 +43,16 @@ public partial class AppLogo : UserControl
 
         SpeakerPath.Data = Geometry.Combine(speaker, gap, GeometryCombineMode.Exclude, null);
         SymbolPath.Data = symbol;
+    }
+
+    /// <summary>Turns the Bluetooth symbol blue, for while headphones are connected, or back to the text color.</summary>
+    public void ShowBlue(bool blue)
+    {
+        // The text color is set as a reference rather than a color, so it keeps following the theme.
+        if (blue)
+            SymbolPath.Fill = new SolidColorBrush(TrayIcon.ConnectedBlue);
+        else
+            SymbolPath.SetResourceReference(Shape.FillProperty, "TextFillColorPrimaryBrush");
     }
 
     // A line drawn with round ends and corners, as a shape that can be filled and cut.

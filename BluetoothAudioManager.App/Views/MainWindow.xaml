@@ -105,7 +105,7 @@
                 </Grid.ColumnDefinitions>
                 <!-- The logo starts where the window's contents do, with the name after it. -->
                 <StackPanel Orientation="Horizontal" Margin="30,0,0,0" VerticalAlignment="Center">
-                    <local:AppLogo Width="16" Height="16" />
+                    <local:AppLogo x:Name="TitleLogo" Width="16" Height="16" />
                     <TextBlock Text="Bluetooth Audio Manager" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">

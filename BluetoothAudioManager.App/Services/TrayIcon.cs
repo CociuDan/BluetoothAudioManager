@@ -57,8 +57,10 @@ internal sealed class TrayIcon : IDisposable
 
     private static readonly Uri IconUri = new("pack://application:,,,/Assets/TrayIcon.ico");
 
-    // Bluetooth's own blue, for the symbol while headphones are connected, and the speaker's gray, as in TrayIcon.svg.
-    private static readonly Color ConnectedBlue = Color.FromRgb(0x00, 0x82, 0xFC);
+    /// <summary>Bluetooth's own blue, for the symbol while headphones are connected. The title bar's logo uses it too.</summary>
+    public static readonly Color ConnectedBlue = Color.FromRgb(0x00, 0x82, 0xFC);
+
+    // The speaker's gray, as in TrayIcon.svg.
     private static readonly Color SpeakerGray = Color.FromRgb(0xB4, 0xB4, 0xB4);
 
     private readonly Action _onClick;

@@ -75,7 +75,7 @@ public sealed class AppSettings
     /// <summary>Whether the app uses its light theme. Dark is the default.</summary>
     public bool UseLightTheme { get; set; }
 
-    /// <summary>Whether the tray icon's Bluetooth symbol turns blue while any headphones are connected. Off by default.</summary>
+    /// <summary>Whether the Bluetooth symbol in the tray icon and the title bar turns blue while any headphones are connected. Off by default.</summary>
     public bool BlueIconWhenConnected { get; set; }
 
     /// <summary>Whether every device shows its settings under it all the time, with no settings button, so they take no clicks.</summary>
