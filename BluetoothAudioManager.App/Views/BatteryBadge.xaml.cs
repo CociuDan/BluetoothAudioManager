@@ -23,6 +23,9 @@ public partial class BatteryBadge : UserControl
     /// <summary>Text shown before the level, for when one picture covers several batteries.</summary>
     public string? Label { get; set; }
 
+    /// <summary>Whether the badge stays, plain and with only its label, while the level isn't known. Otherwise it's hidden.</summary>
+    public bool AlwaysShowsLabel { get; set; }
+
     /// <summary>How wide the badge is. It's 72 unless set, which fits a letter and 100%.</summary>
     public double BadgeWidth
     {
@@ -46,14 +49,26 @@ public partial class BatteryBadge : UserControl
             BatteryBand.Warning => WarningBrush,
             _ => LowBrush,
         };
+        Badge.BorderThickness = new Thickness(0);
         PercentText.Foreground = text;
         PercentText.Text = Label is null ? $"{percent}%" : $"{Label} {percent}%";
         ChargingIcon.Visibility = battery.IsChargingAt(now) ? Visibility.Visible : Visibility.Collapsed;
         BadgeArea.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Takes the level away, once it's not known or too old to trust.</summary>
     public void Clear()
     {
-        BadgeArea.Visibility = Visibility.Collapsed;
+        ChargingIcon.Visibility = Visibility.Collapsed;
+        BadgeArea.Visibility = AlwaysShowsLabel ? Visibility.Visible : Visibility.Collapsed;
+        if (!AlwaysShowsLabel)
+            return;
+
+        // By resource, so the plain badge follows the theme.
+        Badge.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
+        Badge.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        Badge.BorderThickness = new Thickness(1);
+        PercentText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        PercentText.Text = Label;
     }
 }

@@ -855,6 +855,9 @@ public partial class MainWindow : Window
         // As wide as both pods' badges together.
         CaseBattery.BadgeWidth = compact ? 160 : 72;
         CaseBattery.Label = compact ? "Case" : null;
+
+        // With no picture of the case, its badge stays in place of it, as the case only reports while a pod is in it.
+        CaseBattery.AlwaysShowsLabel = compact;
         AirPodsParts.Height = compact ? double.NaN : 130;
         Grid.SetColumnSpan(AirPodsParts, compact ? 1 : 2);
 
