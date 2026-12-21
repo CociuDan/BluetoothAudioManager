@@ -4,8 +4,8 @@ using BluetoothAudioManager.Core.Interfaces;
 namespace BluetoothAudioManager.Core.Services;
 
 /// <summary>
-/// Follows a headset on its own USB adapter. While Jabra's kit sees any Jabra device, the headset counts as
-/// connected only if the kit sees it through the adapter. Otherwise it counts as connected whenever the adapter is
+/// Follows a headset on its own USB adapter. While Jabra's kit sees the adapter, the headset counts as
+/// connected only if the kit or the adapter itself says so. Otherwise it counts as connected whenever the adapter is
 /// plugged in, because the adapter's sound output is all the app can see.
 /// </summary>
 /// <param name="adapterName">The adapter's name, such as "Jabra Link 370".</param>
@@ -27,8 +27,8 @@ public sealed class UsbHeadsetMonitor(string adapterName, JabraHeadsets? jabra =
         var present = await Task.Run(() => AudioOutputs.FindActiveNames().Any(Matches));
 
         State = !present ? DeviceConnectionState.NotPaired
-            : jabra is not { CanTellConnections: true } ? DeviceConnectionState.Connected
-            : jabra.FindByAdapter(adapterName) is not null ? DeviceConnectionState.Connected
+            : jabra?.SeesAdapter(adapterName) != true ? DeviceConnectionState.Connected
+            : await jabra.HasHeadsetAsync(adapterName) ? DeviceConnectionState.Connected
             : DeviceConnectionState.Disconnected;
         StateChanged?.Invoke(State);
     }

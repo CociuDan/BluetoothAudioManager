@@ -38,23 +38,17 @@ public sealed class JabraHeadsets : IDisposable
 
     public event Action? Changed;
 
-    /// <summary>How many Jabra devices the kit sees now, adapters included.</summary>
-    public int DeviceCount
+    /// <summary>The names of the Jabra devices the kit sees now, adapters included, for the log.</summary>
+    public IReadOnlyList<string> DeviceNames
     {
         get
         {
             lock (_lock)
             {
-                return _devices.Count;
+                return _devices.Select(device => device.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
             }
         }
     }
-
-    /// <summary>
-    /// Whether the kit can be trusted to say which headsets are connected. It starts even without a partner key, so
-    /// starting proves nothing. It's trusted only while it sees a device, which an adapter that's plugged in counts as.
-    /// </summary>
-    public bool CanTellConnections => DeviceCount > 0;
 
     public async Task StartAsync(string partnerKey)
     {
@@ -130,6 +124,42 @@ public sealed class JabraHeadsets : IDisposable
         lock (_lock)
         {
             return _lastHeadsetNames.GetValueOrDefault(adapterName);
+        }
+    }
+
+    /// <summary>
+    /// Whether the kit sees this adapter, and so can be trusted to say whether its headset is connected. The kit having
+    /// started, or seeing some other Jabra device, says nothing about this one.
+    /// </summary>
+    public bool SeesAdapter(string adapterName)
+    {
+        lock (_lock)
+        {
+            return _devices.Any(device => string.Equals(device.Name, adapterName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>
+    /// Whether the adapter has a headset connected: one the kit lists, or else one in the adapter's own list. The kit
+    /// doesn't list every headset connected through an adapter, as some can say little about themselves over Bluetooth.
+    /// </summary>
+    public async Task<bool> HasHeadsetAsync(string adapterName)
+    {
+        if (FindByAdapter(adapterName) is not null)
+            return true;
+
+        if (AdapterFor(adapterName) is not { } adapter)
+            return false;
+
+        try
+        {
+            var paired = await adapter.GetPairingList().WaitAsync(ReadTimeout);
+            return paired.Any(entry => entry.ConnectionStatus == BluetoothConnectionStatus.CONNECTED);
+        }
+        catch (Exception)
+        {
+            // An adapter that doesn't answer is asked again at the next check, a few seconds later.
+            return false;
         }
     }
 
@@ -290,7 +320,7 @@ public sealed class JabraHeadsets : IDisposable
             _devices.Add(device);
         }
 
-        // Seeing the first device is what makes the kit trusted, so the rows check their connection again.
+        // Seeing an adapter is what makes the kit trusted for it, so the rows check their connection again.
         Changed?.Invoke();
 
         // Adapters the kit can control are kept for connecting, and aren't headsets themselves.

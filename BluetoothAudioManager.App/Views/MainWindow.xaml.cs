@@ -1267,7 +1267,10 @@ public partial class MainWindow : Window
         if (_hasAirPods)
             devices = devices.Prepend($"AirPods {(AirPodsHeader.State == DeviceConnectionState.Connected ? "connected" : "not connected")}");
 
-        var connections = $"Tray icon {(blue ? "blue" : "white")}: {string.Join(", ", devices)}. Jabra's kit sees {_jabra.DeviceCount} devices.";
+        var setting = _settings.BlueIconWhenConnected ? "on" : "off";
+        var jabra = _jabra.DeviceNames is { Count: > 0 } names ? string.Join(", ", names) : "nothing";
+        var connections = $"Tray icon {(blue ? "blue" : "white")}, with Blue icon when connected {setting}: "
+            + $"{string.Join(", ", devices)}. Jabra's kit sees {jabra}.";
         if (connections == _loggedConnections)
             return;
 
