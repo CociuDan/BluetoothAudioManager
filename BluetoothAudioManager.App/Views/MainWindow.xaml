@@ -159,17 +159,21 @@
                 </Grid>
             </Border>
 
+            <!--
+                The scroll areas have no focus outline. They get the focus when an empty spot is clicked, and the outline then shows as a
+                white line under the title bar once a key is pressed. They keep the focus, so the arrow keys still scroll them.
+            -->
             <!-- The app's settings, in place of the devices while the gear is on. -->
-            <ScrollViewer x:Name="AppSettingsArea" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="AppSettingsArea" FocusVisualStyle="{x:Null}" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <local:AppSettingsPanel x:Name="AppSettingsView" Margin="30,16,20,20" />
             </ScrollViewer>
 
             <!-- The device list in edit mode, in place of the devices while the pencil is on. -->
-            <ScrollViewer x:Name="DeviceListArea" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="DeviceListArea" FocusVisualStyle="{x:Null}" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <local:DeviceListEditor x:Name="DeviceListView" Margin="30,16,20,20" />
             </ScrollViewer>
 
-            <ScrollViewer x:Name="ReleaseNotesArea" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="ReleaseNotesArea" FocusVisualStyle="{x:Null}" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="30,16,20,20">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -203,7 +207,7 @@
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
 
-            <ScrollViewer x:Name="DevicesScroller" VerticalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="DevicesScroller" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Disabled">
             <Grid x:Name="DevicesArea">
             <!--
                 The left margin is 8, plus 22 inside each row for the drag handle, so content still starts 30 from the edge.

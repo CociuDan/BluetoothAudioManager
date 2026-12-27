@@ -88,8 +88,8 @@ internal static class UserCleanup
     }
 
     /// <summary>
-    /// Removes the app's registrations for notifications with buttons, made by Microsoft's notification library
-    /// the first time it showed one, and returns the app IDs they used.
+    /// Removes the app's registrations for notifications with buttons, which earlier versions made through Microsoft's
+    /// notification library, and returns the app IDs they used.
     /// </summary>
     private static List<string> RemoveNotificationRegistrations(RegistryKey classes)
     {

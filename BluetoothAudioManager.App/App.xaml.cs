@@ -25,7 +25,6 @@ public partial class App : Application
     private MainWindow? _window;
     private TrayIcon? _trayIcon;
     private AppUpdater? _updater;
-    private UpdateNotification? _updateNotification;
     private DispatcherTimer? _updateWait;
     private bool _installing;
 
@@ -60,7 +59,6 @@ public partial class App : Application
         _window.ContentRendered += (_, _) => AppLog.Mark("Window shown");
         _window.UseUpdater(_updater);
         _trayIcon = new TrayIcon(_window.Toggle, ExitApp, InstallUpdate, CheckForUpdates, _updater.CurrentVersion);
-        _updateNotification = new UpdateNotification(InstallUpdate, _window.ShowAndFocus);
         _window.LowBatteryAlert += _trayIcon.ShowNotification;
         _window.TrayIconBlueChanged += _trayIcon.ShowBlue;
         _window.UpdateClicked += InstallUpdate;
@@ -81,6 +79,7 @@ public partial class App : Application
 
         _updater.Start();
         AppLog.Mark("Ready in the tray");
+        Task.Run(OldNotifications.Remove).Forget();
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
@@ -93,7 +92,6 @@ public partial class App : Application
     {
         _updateWait?.Stop();
         _showRequestWait?.Unregister(null);
-        _updateNotification?.Dispose();
         _trayIcon?.Dispose();
         _updater?.Dispose();
         _showRequest?.Dispose();
@@ -105,7 +103,6 @@ public partial class App : Application
     {
         _trayIcon?.ShowUpdate(version);
         _window?.ShowUpdateReady(version);
-        // _updateNotification?.Show(version);
     }
 
     // The tray menu stops offering it straight away. If the updater couldn't be reached, the files stay, and the

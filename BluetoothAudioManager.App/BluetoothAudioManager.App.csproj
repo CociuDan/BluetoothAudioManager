@@ -5,11 +5,6 @@
     <ProjectReference Include="..\BluetoothAudioManager.Shared\BluetoothAudioManager.Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Windows notifications with buttons, for the update. -->
-    <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />
-  </ItemGroup>
-
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
